@@ -131,7 +131,7 @@ try {
 			"dist/index.js",
 			"dist/typert.js",
 			"locale/en.json",
-			"locale/zh-CN.json",
+			"locale/zh.json",
 			"package.json",
 		]
 			.map((x) => `package/${x}`)
@@ -148,6 +148,21 @@ try {
 	await mkdir(unpack);
 	const extraction = spawnSync("tar", ["-xf", tarball, "-C", unpack]);
 	assert.equal(extraction.status, 0, extraction.stderr?.toString());
+	// DSH 用 zh 查找插件元数据，仅将文档 lang 设为 zh-CN。
+	for (const [language, title] of [
+		["zh", "消息预测"],
+		["en", "Composer Predictions"],
+	]) {
+		const { meta } = JSON.parse(
+			await readFile(
+				join(unpack, "package/locale", language + ".json"),
+				"utf8",
+			),
+		);
+		assert.equal(meta.title, title);
+		assert.ok(meta.description.trim());
+		if (language === "zh") assert.match(meta.description, /[\p{Script=Han}]/u);
+	}
 	const suites = ["offline-host", "offline-recovery", "offline-channel"];
 	if (ui) suites.push("settings", "offline-editor");
 	for (const suite of suites)

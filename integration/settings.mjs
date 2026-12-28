@@ -151,6 +151,24 @@ assert.ok(
 	body().includes(copy.zh.conflict) && body().includes(copy.zh.privacy),
 );
 assert.equal(select().value, "follow");
+// JSDOM 不绘制系统菜单，仅检查候选包中的配色和悬停规则。
+const rules = [...document.querySelector(".cp-prefs style").sheet.cssRules];
+const menu = rules.find(
+	(r) =>
+		r.selectorText?.includes("select option,") ||
+		r.selectorText?.endsWith("select option"),
+);
+for (const element of [select(), select().options[0]])
+	assert.ok(element.matches(menu.selectorText));
+assert.match(menu.style.color, /CanvasText/);
+assert.match(menu.style.getPropertyValue("background-color"), /Canvas/);
+for (const rule of rules) {
+	if (!rule.selectorText?.includes(":hover")) continue;
+	if (select().matches(rule.selectorText.replaceAll(":hover", ""))) {
+		assert.equal(rule.style.getPropertyValue("background-color"), "");
+		assert.equal(rule.style.getPropertyValue("background"), "");
+	}
+}
 assert.equal(input().checked, true);
 assert.equal(input().getAttribute("role"), "switch");
 assert.equal(input().getAttribute("aria-label"), copy.zh.title);
