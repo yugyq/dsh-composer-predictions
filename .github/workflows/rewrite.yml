@@ -1,0 +1,45 @@
+name: Composer Predictions
+
+on:
+  pull_request:
+    branches: [rewrite]
+  push:
+    branches: [rewrite]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - name: Install locked dependencies
+        shell: pwsh
+        run: |
+          npm install --global --ignore-scripts --no-audit --no-fund pnpm@11.25.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((pnpm --version) -ne '11.25.0') { throw 'Unexpected pnpm version' }
+          pnpm install --frozen-lockfile --ignore-scripts
+      - name: Check pull request without publishing a package
+        if: github.event_name == 'pull_request'
+        run: pnpm check
+      - name: Build once and test the unpacked candidate
+        if: github.event_name == 'push'
+        run: node scripts/offline.mjs --candidate
+      - name: Preserve the reviewed bytes and build record
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: predictions-${{ github.sha }}-${{ github.run_attempt }}
+          path: .generated/candidate/${{ github.sha }}/
+          if-no-files-found: error
+          compression-level: 0

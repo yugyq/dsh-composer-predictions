@@ -1,0 +1,355 @@
+// 只测试状态机、合成事件和存储边界。没有模型适配器或网络。
+import { test } from "node:test";
+import { LlmError } from "@deepseek-ai/dsh-llm";
+import assert from "node:assert/strict";
+import { Demand, failureOf, totals } from "../src/core/demand.ts";
+import { basis, idle } from "../src/host/context.ts";
+import { latestSupported } from "../src/host/request.ts";
+import { LocalState } from "../src/host/storage.ts";
+
+const route = { provider: "one", model: "a" },
+	other = { ...route, model: "b" },
+	separate = { provider: "two", model: "a" };
+function done(d, out, id = "r", cycle = 0) {
+	d.finish("A", "K", id, route, out, cycle, 100, undefined, 1000);
+}
+function can(d, r = route, now = 1001) {
+	return d.canStart("A", "K", r, now);
+}
+const suggestion = { kind: "ready", text: "相同内容" };
+test("T15 展示、采纳跨客户端去重，同文新建议独立计数，跨统计周期不回填", () => {
+	const d = new Demand();
+	done(d, suggestion);
+	for (const type of ["shown", "shown", "accepted", "accepted"])
+		d.action("A", "r", type);
+	assert.deepEqual([d.stats.shown, d.stats.accepted], [1, 1]);
+	d.clear();
+	done(d, suggestion, "r2");
+	d.action("A", "r2", "shown");
+	d.action("A", "r", "accepted");
+	assert.equal(d.stats.accepted / d.stats.shown, 0.5);
+	assert.equal(d.stats.elapsed, 200);
+	d.stats = totals(1);
+	d.action("A", "r2", "accepted");
+	done(d, suggestion, "r3", 0);
+	d.action("A", "r3", "shown");
+	assert.deepEqual(d.stats, totals(1));
+});
+test("T13/T17 拒绝与 null 不因清缓存、重开或换模型自动解除", () => {
+	for (const out of [suggestion, { kind: "empty" }]) {
+		const d = new Demand();
+		done(d, out);
+		d.action("A", "r", "reject");
+		d.clear();
+		assert.equal(can(d, other), false);
+		assert.equal(d.canStart("A", "changed", other), true);
+		assert.equal(d.stats.failed, 0);
+		assert.ok(!JSON.stringify([...d.records]).includes(suggestion.text));
+	}
+});
+test("T08/T10 协议失败仅限制原模型，不计作 null 或时间冷却", () => {
+	const d = new Demand();
+	done(d, { kind: "protocol" });
+	d.clear();
+	assert.equal(can(d, route, 1e9), false);
+	assert.ok(can(d, other));
+	assert.equal(d.limits.size, 0);
+	assert.equal(d.stats.failed, 1);
+	assert.equal(d.stats.protocol, 1);
+});
+test("T08/T19 原生账户和凭据错误独立处理，明确配额故障优先于 HTTP 429", () => {
+	for (const code of [
+		"ACCOUNT_SIGN_IN_REQUIRED",
+		"ACCOUNT_TOKEN_INVALID",
+		"INVALID_CREDENTIAL",
+		"UNKNOWN_MODEL",
+		"MODEL_UNSUPPORTED",
+		"INVALID_CONFIG",
+		"ACCOUNT_QUOTA",
+	]) {
+		const error = new LlmError(
+			"fixture",
+			code,
+			code === "ACCOUNT_QUOTA" ? { status: 429 } : {},
+		);
+		assert.deepEqual(failureOf(error), { kind: "config" });
+	}
+	assert.deepEqual(
+		failureOf(
+			new LlmError("fixture", "RATE_LIMIT", { providerRetryAfterMs: 1234 }),
+		),
+		{ kind: "limit", delay: 1234 },
+	);
+	assert.deepEqual(failureOf(new LlmError("fixture", "TRANSPORT")), {
+		kind: "temporary",
+	});
+});
+test("T19 冷却按独立供应商配置取最晚截止，配置异常仅阻止原模型", () => {
+	const d = new Demand();
+	done(
+		d,
+		failureOf({ failure: { code: "RATE_LIMIT", providerRetryAfterMs: 90000 } }),
+	);
+	done(d, failureOf({ failure: { status: 429 } }));
+	assert.equal(d.limits.get("one"), 91000);
+	assert.equal(d.canStart("B", "new", other, 90999), false);
+	assert.ok(can(d, separate));
+	assert.ok(can(d, other, 91000));
+	done(d, failureOf({ code: "AUTH" }));
+	assert.equal(can(d, route, 100000), false);
+	assert.ok(can(d, other, 100000));
+	d.blocked.clear();
+	assert.ok(can(d, route, 100000));
+	assert.equal(failureOf({ code: "CONTEXT_WINDOW_EXCEEDED" }).kind, "capacity");
+});
+function storage() {
+	let global,
+		broken = false;
+	const kv = {
+		open: async (descriptor) => {
+			assert.equal(descriptor.name, "composer_predictions");
+			return {
+				loadAll: async () => ({ global: structuredClone(global) }),
+				setGlobal: async (data) => {
+					if (broken) throw Error("storage");
+					global = structuredClone(data);
+				},
+				close: async () => {},
+			};
+		},
+	};
+	return {
+		open: async () => {
+			const d = new LocalState({
+				get: () => ({ backend: { get: () => ({ kv }) } }),
+			});
+			await d.loaded;
+			return d;
+		},
+		fail: (v) => {
+			broken = v;
+		},
+	};
+}
+test("T04/T19 普通失败截止跨重启，限流和配置异常只在内存，恢复不重置时钟", async () => {
+	const disk = storage(),
+		a = await disk.open();
+	done(a, { kind: "temporary" });
+	a.clear();
+	a.limits.set("one", 1e9);
+	a.blocked.add("x");
+	await a.save();
+	await a.close();
+	const b = await disk.open();
+	assert.equal(can(b, route, 21000), false);
+	assert.equal(can(b, route, 60999), false);
+	assert.ok(can(b, route, 61000));
+	assert.ok(can(b, other));
+	assert.equal(b.limits.size + b.blocked.size, 0);
+});
+test("T04/T17 关闭期间保留缓存，重启保留展示位，清除失败可重试，中断任务可按需重建", async () => {
+	const disk = storage(),
+		a = await disk.open();
+	done(a, suggestion);
+	a.action("A", "r", "shown");
+	await a.save();
+	await a.close();
+	const b = await disk.open();
+	assert.equal(b.records.get("A").text, suggestion.text);
+	assert.equal(b.action("A", "r", "shown"), false);
+	b.action("A", "r", "accepted");
+	assert.equal(b.stats.accepted, 1);
+	disk.fail(true);
+	b.clear();
+	await b.save();
+	assert.ok(b.degraded);
+	assert.ok(can(b));
+	disk.fail(false);
+	await b.save();
+	assert.ok(!b.degraded);
+	const c = await disk.open();
+	assert.equal(c.records.size, 0);
+	c.records.set("A", { key: "K", kind: "running" });
+	await c.save();
+	const restored = await disk.open();
+	assert.ok(can(restored));
+});
+function session() {
+	const rows = [];
+	const append = (type, data = {}) =>
+		rows.push({ seq: rows.length, type, data });
+	const s = {
+		id: "a",
+		header: { createdAt: 9 },
+		get seq() {
+			return rows.length;
+		},
+		readEvents: async (i, j) => rows.slice(i, j),
+	};
+	return { s, rows, append };
+}
+test("T03/T06 历史末轮跨页，标题和压缩不改变身份，工具、重生成与回退改变身份", async () => {
+	const { s, rows, append } = session();
+	assert.equal(await basis(s), undefined);
+	append("turn/start");
+	append("user/message", { id: "u", source: { kind: "user" } });
+	append("assistant/message", {
+		interrupted: true,
+		message: { id: "partial" },
+	});
+	append("turn/end", { reason: { kind: "aborted" } });
+	const first = await basis(s);
+	assert.deepEqual([...first.ids].sort(), ["partial", "u"]);
+	for (let i = 0; i < 130; i++) append("session/title");
+	for (const e of [
+		"compaction/summary",
+		"model/selection",
+		"environment/change",
+		"system/message",
+	])
+		append(e);
+	assert.equal((await basis(s)).key, first.key);
+	append("tool/call", { callId: "c" });
+	const mid = await basis(s);
+	assert.notEqual(mid.key, first.key);
+	append("tool/result", { message: { id: "t" } });
+	assert.notEqual((await basis(s)).key, mid.key);
+	const cut = rows.length;
+	append("turn/start");
+	append("assistant/message", { message: { id: "regen" } });
+	const regen = await basis(s);
+	assert.deepEqual([...regen.ids], ["regen"]);
+	rows.length = cut;
+	assert.notEqual((await basis(s)).key, regen.key);
+	append("turn/start");
+	append("user/message", { source: { kind: "runtime-context" }, id: "auto" });
+	assert.equal(await basis(s), undefined);
+});
+test("T06 适配后不让上一轮正文或工具结果代替最新有效交互", () => {
+	const messages = [
+		{ id: "old", role: "user", content: [{ type: "text", text: "旧消息" }] },
+		{ id: "u", role: "user", content: [{ type: "image" }] },
+	];
+	const ids = new Set(["u", "a"]);
+	assert.equal(latestSupported(messages, ids, ["text"]), false);
+	assert.equal(latestSupported(messages, ids, ["image"]), true);
+	messages.push({
+		id: "a",
+		role: "assistant",
+		content: [{ type: "text", text: "partial" }],
+	});
+	assert.ok(latestSupported(messages, ids, ["text"]));
+});
+test("T01 空闲证明不完整时不预测", () => {
+	const { s } = session();
+	const a = {
+		session: s,
+		status: "idle",
+		inbox: { nextTurn: [], nextStep: [] },
+	};
+	const ctx = {
+		sessions: { get: () => s },
+		agents: {
+			get: () => a,
+			turnBoundaryOf: () => ({ openTurnStartSeq: null }),
+		},
+		get: () => undefined,
+	};
+	const paused = new WeakMap();
+	assert.ok(idle(ctx, a, paused));
+	ctx.agents.turnBoundaryOf = () => {
+		throw Error("loading");
+	};
+	assert.equal(idle(ctx, a, paused), false);
+});
+function fixtureState(unit) {
+	return new LocalState({
+		get: () => ({
+			backend: { get: () => ({ kv: { open: async () => unit } }) },
+		}),
+	});
+}
+test("T04/T15 单条坏记录不影响其他会话、拒绝或统计", async () => {
+	const stats = { ...totals(), tasks: 7 };
+	const records = [
+		["one", { key: "K", kind: "rejected" }],
+		["bad", { kind: "ready", text: 42 }],
+		["two", { key: "L", kind: "empty" }],
+	];
+	let saved;
+	const state = fixtureState({
+		loadAll: async () => ({ global: { records, stats } }),
+		setGlobal: async (x) => {
+			saved = x;
+		},
+		close: async () => {},
+	});
+	await state.loaded;
+	assert.equal(state.stats.tasks, 7);
+	assert.deepEqual([...state.records.keys()], ["one", "two"]);
+	await state.save();
+	await state.close();
+	assert.deepEqual(saved.records, [records[0], records[2]]);
+});
+test("T04 读取失败或未知格式时仅内存运行，不覆盖原存储，仍释放句柄", async () => {
+	for (const loadAll of [
+		async () => {
+			throw Error("read");
+		},
+		async () => ({ global: { version: 2, stats: totals(), records: [] } }),
+	]) {
+		let writes = 0,
+			closed = 0;
+		const state = fixtureState({
+			loadAll,
+			setGlobal: async () => writes++,
+			close: async () => closed++,
+		});
+		await state.loaded;
+		done(state, suggestion);
+		await state.save();
+		assert.equal(can(state), false);
+		state.clear();
+		await state.save();
+		await state.close();
+		assert.deepEqual([state.degraded, writes, closed], [true, 0, 1]);
+	}
+});
+test("T03/T04 加载期间会话内容变化，过期缓存不能随读取结果复活", async () => {
+	const gate = Promise.withResolvers();
+	let saved;
+	const state = fixtureState({
+		loadAll: () => gate.promise,
+		setGlobal: async (v) => {
+			saved = v;
+		},
+		close: async () => {},
+	});
+	state.forget("A");
+	gate.resolve({
+		global: {
+			stats: totals(),
+			records: [
+				["A", { key: "old", kind: "empty" }],
+				["B", { key: "b", kind: "rejected" }],
+			],
+		},
+	});
+	await state.loaded;
+	await state.close();
+	assert.deepEqual([...state.records.keys()], ["B"]);
+	assert.deepEqual(saved.records, [...state.records]);
+});
+test("T15/T18 同一结果另一窗口先拒绝，迟到的有效采纳按周期只计一次且不恢复正文", () => {
+	const d = new Demand();
+	done(d, suggestion);
+	d.action("A", "r", "reject");
+	assert.equal(d.action("A", "wrong", "accepted"), false);
+	assert.ok(d.action("A", "r", "accepted"));
+	assert.equal(d.action("A", "r", "accepted"), false);
+	assert.equal(d.records.get("A").kind, "rejected");
+	assert.ok(!("text" in d.records.get("A")));
+	assert.deepEqual([d.stats.shown, d.stats.accepted], [1, 1]);
+	d.stats = totals(1);
+	assert.equal(d.action("A", "r", "shown"), false);
+});

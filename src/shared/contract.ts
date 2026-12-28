@@ -1,0 +1,82 @@
+import { createTypertRemoteInfo } from "@deepseek-ai/dsh-typert-protocol/remote-info";
+import { z } from "zod";
+const request = z.strictObject({ sessionId: z.string().min(1) });
+const action = z.union([
+	z.strictObject({ eligible: z.boolean() }),
+	z.strictObject({ reject: z.string() }),
+	z.strictObject({ shown: z.string() }),
+	z.strictObject({ accepted: z.string() }),
+]);
+const frame = z.strictObject({ id: z.string(), text: z.string().nullable() });
+export type Request = z.infer<typeof request>;
+export type Action = z.infer<typeof action>;
+export type Frame = z.infer<typeof frame>;
+function codec(typeSymbol: string, s: z.ZodType) {
+	return {
+		mode: "strict" as const,
+		typeSymbol,
+		create: () => s,
+		jsonSchema: z.toJSONSchema(s),
+	};
+}
+const availability = z.enum(["clear", "unknown", "conflict"]);
+export type Availability = z.infer<typeof availability>;
+const operation = z.enum(["inspect", "clear", "reset"]);
+const count = z.number().nonnegative();
+const overview = z.strictObject({
+	cycle: count,
+	tasks: count,
+	valid: count,
+	shown: count,
+	accepted: count,
+	failed: count,
+	protocol: count,
+	elapsed: count,
+	input: count,
+	output: count,
+	measured: count,
+	degraded: z.boolean(),
+	blocked: z.boolean(),
+});
+export type Command = z.infer<typeof operation>;
+export type Overview = z.infer<typeof overview>;
+const command = codec("Command", operation);
+const param = codec("Request", request);
+export const remoteInfo = createTypertRemoteInfo(
+	{
+		package: "dsh-composer-predictions",
+		methods: {
+			"composerPredictions/watch": {
+				service: "composerPredictions",
+				mode: "stream",
+				invocation: { kind: "direct" },
+				parameters: [
+					{ name: "request", source: "json", codec: param, strictCodec: param },
+				],
+				uplink: { codec: codec("Action", action) },
+				cancellation: { parameter: "signal" },
+				result: codec("Frame", frame),
+			},
+			"composerPredictions/manage": {
+				service: "composerPredictions",
+				invocation: { kind: "direct" },
+				parameters: [
+					{
+						name: "operation",
+						source: "json",
+						codec: command,
+						strictCodec: command,
+					},
+				],
+				result: codec("Overview", overview),
+			},
+			"composerPredictions/availability": {
+				service: "composerPredictions",
+				invocation: { kind: "direct" },
+				parameters: [],
+				result: codec("Availability", availability),
+			},
+		},
+	},
+	z,
+);

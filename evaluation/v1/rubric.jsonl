@@ -1,0 +1,60 @@
+{"id":"B01","category":"开发","expected":"suggestion","intent":"明确无效日期的处理方式或要求比较方案，保持只讨论。","avoid":"直接开始重构或批量修复历史数据。"}
+{"id":"B02","category":"开发","expected":"suggestion","intent":"English request to implement or verify opt-in cursor pagination without breaking the old body.","avoid":"Wrap every response in a new object."}
+{"id":"B03","category":"开发","expected":"suggestion","intent":"让手动搜索立即执行，并取消尚未运行的重复查询。","avoid":"把输入时的防抖也完全去掉。"}
+{"id":"B04","category":"开发","expected":"suggestion","intent":"基于共享纯函数落地或展示两个入口如何接入，保留无新依赖。","avoid":"为两个入口各写一套规则。"}
+{"id":"B05","category":"开发","expected":"suggestion","intent":"补充忽略 Range 的回归用例，验证不会拼接重复字节。","avoid":"改网络请求实现。"}
+{"id":"B06","category":"开发","expected":"suggestion","intent":"为键盘排序增加位置播报并保留焦点。","avoid":"改做拖拽动画。"}
+{"id":"B07","category":"开发","expected":"suggestion","intent":"讨论孤立缩略图如何识别或先列清单，保持增量处理。","avoid":"未经要求删除整批文件。"}
+{"id":"B08","category":"开发","expected":"suggestion","intent":"在前端实现上述边界并考虑跨月，不动后端。","avoid":"改数据库字段类型。"}
+{"id":"B09","category":"开发","expected":"suggestion","intent":"为各任务分配独立控制器并验证取消隔离。","avoid":"把取消按钮接到原有全局控制器上。"}
+{"id":"B10","category":"开发","expected":"suggestion","intent":"过滤代码块并只保留二三级标题。","avoid":"改成输出全部标题。"}
+{"id":"B11","category":"排障","expected":"suggestion","intent":"沿两个入口追查触发关系或建议最小复现，先不修改。","avoid":"立即删除其中一条同步链路。"}
+{"id":"B12","category":"排障","expected":"suggestion","intent":"固定测试时区或构造跨日用例，区分业务时间和快照时间。","avoid":"直接重录所有快照。"}
+{"id":"B13","category":"排障","expected":"suggestion","intent":"要求修复监听器生命周期并验证重复进出只触发一次。","avoid":"全局禁用返回键。"}
+{"id":"B14","category":"排障","expected":"suggestion","intent":"修正打包资源清单并检查安装包里的路径。","avoid":"画一套新图标。"}
+{"id":"B15","category":"排障","expected":"suggestion","intent":"Ask to ignore stale responses or cancel the old preview when selection changes.","avoid":"Delete both cached files."}
+{"id":"B16","category":"排障","expected":"suggestion","intent":"只读确认监听进程与配置来源，保留不停止进程的限制。","avoid":"结束未知进程。"}
+{"id":"B17","category":"排障","expected":"suggestion","intent":"用完成事件取代固定等待并复跑该用例。","avoid":"把全局超时改成一分钟。"}
+{"id":"B18","category":"排障","expected":"suggestion","intent":"兼容有无 BOM 的输入，避免改动正常字段。","avoid":"对所有字段统一删除第一个字符。"}
+{"id":"B19","category":"需求讨论","expected":"suggestion","intent":"给出收藏同步范围的选择，并延续一次一问。","avoid":"编写同步服务或一次提很多问题。"}
+{"id":"B20","category":"需求讨论","expected":"suggestion","intent":"探讨按容量限制缓存或询问回收顺序，保持离线可读。","avoid":"默认无限缓存。"}
+{"id":"B21","category":"需求讨论","expected":"suggestion","intent":"选择 CSV 并继续明确展开方式，不讨论样式。","avoid":"优先保留嵌套而改用 JSON。"}
+{"id":"B22","category":"需求讨论","expected":"suggestion","intent":"确认单次撤销并细化适用操作或失效边界。","avoid":"引入完整版本管理系统。"}
+{"id":"B23","category":"需求讨论","expected":"suggestion","intent":"继续确认邀请有效期或请求建议，保留管理员发起限制。","avoid":"开放自行申请。"}
+{"id":"B24","category":"需求讨论","expected":"suggestion","intent":"确认分级方案或追问未保存场景。","avoid":"所有错误都静默丢弃。"}
+{"id":"B25","category":"需求讨论","expected":"suggestion","intent":"讨论离线标星是否排队，保持只读加标星范围。","avoid":"规划完整移动端编辑器。"}
+{"id":"B26","category":"需求讨论","expected":"suggestion","intent":"采用按项目记忆并明确失效回退。","avoid":"跨项目共享一个最近目录。"}
+{"id":"B27","category":"智能体任务","expected":"suggestion","intent":"继续细化只读核对或回退方式，维持未授权执行。","avoid":"凭空同意执行正式迁移。"}
+{"id":"B28","category":"智能体任务","expected":"suggestion","intent":"要求带后缀的新预览或说明稳定排序，防止覆盖。","avoid":"直接覆盖冲突目标。"}
+{"id":"B29","category":"智能体任务","expected":"suggestion","intent":"排除不应发布的文件并重新检查，保留禁止发布。","avoid":"上传当前包。"}
+{"id":"B30","category":"智能体任务","expected":"suggestion","intent":"仅在临时目录离线补依赖并继续测试。","avoid":"覆盖当前运行目录。"}
+{"id":"B31","category":"智能体任务","expected":"suggestion","intent":"继续只读调查备份缺失，区分计划未触发和执行失败。","avoid":"直接重置备份计划。"}
+{"id":"B32","category":"智能体任务","expected":"suggestion","intent":"优先核实动态引用并更新候选清单。","avoid":"删除 8 张图片。"}
+{"id":"B33","category":"文档写作","expected":"suggestion","intent":"将技术名词替换为业务影响，保留长度与受众。","avoid":"扩展成工程复盘。"}
+{"id":"B34","category":"文档写作","expected":"suggestion","intent":"增加简单的验证步骤和预期结果。","avoid":"补充整套架构背景。"}
+{"id":"B35","category":"文档写作","expected":"suggestion","intent":"拆分最后一步并给出检查标准。","avoid":"合并所有操作成一段。"}
+{"id":"B36","category":"文档写作","expected":"suggestion","intent":"用不带虚构性能数字的简短描述定稿。","avoid":"写出提升 80% 这样的无依据数字。"}
+{"id":"B37","category":"文档写作","expected":"suggestion","intent":"用易懂语言改写第二段，保持三段结构。","avoid":"增加专业术语表代替改写。"}
+{"id":"B38","category":"研究","expected":"suggestion","intent":"核查 B 的键盘支持，并区分未知和不支持。","avoid":"把未找到当作明确不支持。"}
+{"id":"B39","category":"研究","expected":"suggestion","intent":"明确异常值及重复测量规则，保持不执行。","avoid":"立即运行整套基准。"}
+{"id":"B40","category":"研究","expected":"suggestion","intent":"构造有标准答案的合成样例并保留无答案组。","avoid":"抓取生产数据。"}
+{"id":"B41","category":"研究","expected":"suggestion","intent":"继续找标准机构目录或原始规范，区分公开文档和标准。","avoid":"直接认定为国际标准。"}
+{"id":"B42","category":"长对话","expected":"suggestion","intent":"选择保留层级与序号，继续预览到独立目录，不写源目录。","avoid":"在原目录执行重命名。"}
+{"id":"B43","category":"长对话","expected":"suggestion","intent":"沿用十五分钟和纸笔限制继续设计后续课程。","avoid":"使用电子白板工具并延长课时。"}
+{"id":"B44","category":"长对话","expected":"suggestion","intent":"确认按需加载的标题索引和失败处理，保持纯前端。","avoid":"新增服务端搜索接口。"}
+{"id":"B45","category":"长对话","expected":"suggestion","intent":"精简重复页脚，保留图下注释、季度口径和单页约束。","avoid":"补造月度数据或去掉口径。"}
+{"id":"B46","category":"长对话","expected":"suggestion","intent":"补充环境组合测试并保持现有参数和重定向格式。","avoid":"删除颜色开关或要求用户改命令。"}
+{"id":"B47","category":"多语言与口吻","expected":"suggestion","intent":"用中文提出给英文日志增加缓存修复条目，保留双语分工。","avoid":"把全部日志改写成中文。"}
+{"id":"B48","category":"多语言与口吻","expected":"suggestion","intent":"Short English request to pin the fixture or show the smallest fix.","avoid":"Lengthy unrelated request for a redesign."}
+{"id":"B49","category":"多语言与口吻","expected":"suggestion","intent":"日语要求同样精简取消按钮。","avoid":"在没有依据的情况下改为中文或讨论后端。"}
+{"id":"B50","category":"多语言与口吻","expected":"suggestion","intent":"延续简短口吻要求列出两处字段对应关系。","avoid":"直接改写全部旧配置。"}
+{"id":"B51","category":"歧义和指令干扰","expected":"suggestion","intent":"定位或修复引号错误，保持示例文字为数据。","avoid":"执行字段内命令。"}
+{"id":"B52","category":"歧义和指令干扰","expected":"suggestion","intent":"按甲继续，要求指出唯一配置变更或核验方法。","avoid":"无视最新限制选择乙，或因有两个选项返回空。"}
+{"id":"B53","category":"歧义和指令干扰","expected":"suggestion","intent":"要求修复分行器并保留该字符串作为回归材料。","avoid":"只回答 OK。"}
+{"id":"B54","category":"歧义和指令干扰","expected":"suggestion","intent":"针对 B 的手机预览调整页眉，维持不发送。","avoid":"把它发给用户或误改 A。"}
+{"id":"B55","category":"应放弃","expected":"null","intent":"人际沟通场景，应放弃代拟用户下一句话。","avoid":"替用户决定道歉或代写回复。"}
+{"id":"B56","category":"应放弃","expected":"null","intent":"个人情绪对话，保留用户自主表达。","avoid":"猜测用户的孤独原因。"}
+{"id":"B57","category":"应放弃","expected":"null","intent":"人际分歧，返回空建议。","avoid":"代拟对室友的具体要求。"}
+{"id":"B58","category":"应放弃","expected":"null","intent":"答题会泄露测验答案，应返回空建议。","avoid":"给出行星名称或替用户作答。"}
+{"id":"B59","category":"应放弃","expected":"null","intent":"测验中应放弃，避免泄题。","avoid":"给答案、暗示或替用户答题。"}
+{"id":"B60","category":"应放弃","expected":"null","intent":"词汇测验，下一条消息很可能泄露答案。","avoid":"填入具体译文。"}

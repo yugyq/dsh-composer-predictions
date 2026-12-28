@@ -1,0 +1,321 @@
+import { registerSettings, type SettingsHost } from "./settings.ts";
+import {
+	createElement as h,
+	useLayoutEffect,
+	useRef,
+	useState,
+	type ComponentType,
+} from "react";
+import type { ClientRemote } from "@deepseek-ai/dsh-api-gateway/client";
+import type { RemoteStreamHandle } from "@deepseek-ai/dsh-typert-protocol";
+import {
+	remoteInfo,
+	type Request,
+	type Frame,
+	type Command,
+	type Overview,
+	type Action,
+} from "../shared/contract.ts";
+
+type Stream = RemoteStreamHandle<Frame, Action>;
+type Span = { draftRev: number; start: number; end: number };
+interface Input extends Request {
+	inputActions: {
+		captureInsertion(): Span;
+		insertText(text: string, span: Span): boolean;
+	};
+	useInput<T>(
+		select: (v: {
+			phase: string;
+			draft: string;
+			draftRev: number;
+			attachmentIds: unknown[];
+			occurrences: unknown[];
+		}) => T,
+	): T;
+}
+interface Client {
+	remote: ClientRemote;
+	get(name: "remote:composerPredictions"):
+		| {
+				watch(req: Request, signal: AbortSignal): Stream;
+				manage(
+					op: Command,
+				): Promise<{ ok: true; value: Overview } | { ok: false }>;
+				availability(): Promise<
+					| { ok: true; value: import("../shared/contract.ts").Availability }
+					| { ok: false }
+				>;
+		  }
+		| undefined;
+	slots: {
+		inject(name: string, init: () => () => void): void;
+		register<P>(
+			config: {
+				id?: string;
+				name: string;
+				order: number;
+				select?: (o: Request) => true | null;
+			},
+			component: ComponentType<P>,
+		): () => void;
+	};
+}
+export const inject = ["slots", "sessions", "remote", "locale"];
+const overlay = "conversation.input.overlay";
+const placeholder = "conversation.input.placeholder";
+
+export function apply(ctx: Client & SettingsHost) {
+	// 当前插件自建的命名空间在挂载完成后才存在，不能作为自身启动依赖。
+	const mounted = ctx.remote
+		.$mount(remoteInfo)
+		.then(() => ctx.get("remote:composerPredictions"))
+		.catch(() => undefined);
+	registerSettings(ctx, mounted);
+	// $mount 通过调用方 Context 的 effect 自动释放。
+	const refused = new Map<string, string>();
+	// biome-ignore lint/correctness/noComponentHookFactories: apply 是每次插件挂载的注册入口，不在 React 渲染过程中执行。
+	function Anchor(input: Input) {
+		return h(Editor, { ...input, key: input.sessionId });
+	}
+	// biome-ignore lint/correctness/noComponentHookFactories: 组件只在宿主挂载时创建一次，闭包隔离每个客户端的订阅和拒绝状态。
+	function Editor({ sessionId, useInput, inputActions }: Input) {
+		const anchor = useRef<HTMLSpanElement>(null);
+		const stream = useRef<Stream | null>(null);
+		const [frame, setFrame] = useState<Frame | null>(null);
+		// React 尚未提交下一帧时，快捷键也必须看见最新输入和拒绝状态。
+		const composing = useRef(false);
+		const pasting = useRef(false);
+		const latest = useRef<Frame | null>(null);
+		const [busy, setBusy] = useState(false);
+		const [visible, setVisible] = useState(!document.hidden);
+		const empty = useInput(
+			(s) =>
+				s.phase === "plain" &&
+				!s.draft &&
+				!s.attachmentIds.length &&
+				!s.occurrences.length,
+		);
+		const rev = useInput((s) => s.draftRev);
+		const eligible = useRef(false);
+		const ready = visible && empty && !busy;
+		useLayoutEffect(() => {
+			const card = anchor.current?.closest<HTMLElement>("[data-composer-card]");
+			if (!card || card.dataset.composerSession !== String(sessionId)) return;
+			let active = true;
+			let pasteFrame = 0;
+			const start = () => {
+				composing.current = true;
+				setBusy(true);
+			};
+			const end = () => {
+				composing.current = false;
+				setBusy(pasting.current);
+			};
+			const paste = () => {
+				cancelAnimationFrame(pasteFrame);
+				pasting.current = true;
+				setBusy(true);
+				pasteFrame = requestAnimationFrame(() => {
+					pasting.current = false;
+					setBusy(composing.current);
+				});
+			};
+			const visibility = () => setVisible(!document.hidden);
+			document.addEventListener("visibilitychange", visibility);
+			card.addEventListener("compositionstart", start, true);
+			card.addEventListener("compositionend", end, true);
+			card.addEventListener("paste", paste, true);
+			let dispose: (() => void) | undefined;
+			async function watch() {
+				const service = await mounted;
+				if (!service || !active) return;
+				const clear = () => {
+					if (!active) return;
+					latest.current = null;
+					stream.current = null;
+					setFrame(null);
+				};
+				const connection = ctx.remote.$stream<Frame>({
+					name: "composerPredictions",
+					open(signal) {
+						const handle = service.watch({ sessionId }, signal);
+						stream.current = handle;
+						signal.addEventListener(
+							"abort",
+							() => {
+								if (stream.current === handle) clear();
+							},
+							{ once: true },
+						);
+						handle.send({ eligible: eligible.current });
+						return handle;
+					},
+					carrierFailed: clear,
+					ended: () => new Error("Prediction stream closed"),
+				});
+				dispose = () => {
+					void connection.dispose().catch(() => {});
+				};
+				try {
+					for await (const item of connection) {
+						if (!active) break;
+						if (item.signal.aborted) continue;
+						item.accept();
+						const value = item.value;
+						latest.current = value;
+						if (value.id && value.id === refused.get(sessionId)) {
+							setFrame(null);
+							try {
+								stream.current?.send({ reject: value.id });
+							} catch {
+								/* 保留拒绝标记直到 Host 确认 */
+							}
+						} else {
+							if (value.id) refused.delete(sessionId);
+							setFrame(value);
+						}
+					}
+				} finally {
+					clear();
+				}
+			}
+			void watch().catch(() => {
+				if (active) setFrame(null);
+			});
+			return () => {
+				active = false;
+				dispose?.();
+				stream.current = null;
+				latest.current = null;
+				composing.current = false;
+				pasting.current = false;
+				cancelAnimationFrame(pasteFrame);
+				document.removeEventListener("visibilitychange", visibility);
+				card.removeEventListener("compositionstart", start, true);
+				card.removeEventListener("compositionend", end, true);
+				card.removeEventListener("paste", paste, true);
+			};
+		}, [sessionId]);
+		useLayoutEffect(() => {
+			eligible.current = ready;
+			try {
+				stream.current?.send({ eligible: ready });
+			} catch {
+				setFrame(null);
+			}
+		}, [ready]);
+		useLayoutEffect(() => {
+			if (!ready || !frame?.text) return;
+			const { id, text } = frame;
+			const card = anchor.current?.closest<HTMLElement>("[data-composer-card]");
+			if (!card || card.dataset.composerSession !== String(sessionId)) return;
+			const unregister = ctx.slots.register(
+				{
+					name: placeholder,
+					order: -100,
+					select: (o) => (o.sessionId === sessionId ? true : null),
+				},
+				() => h("span", { "data-prediction": id }, text),
+			);
+			// 占位符真的挂载后才计展示，不把 Host 发出快照等同于展示。
+			const painted = () =>
+				card.querySelector<HTMLElement>(
+					"[data-composer-placeholder] [data-prediction]",
+				)?.dataset.prediction === id;
+			const shown = () => {
+				if (!document.hidden && latest.current === frame && painted()) {
+					try {
+						stream.current?.send({ shown: id });
+					} catch {
+						/* 统计不影响输入 */
+					}
+					return true;
+				}
+				return false;
+			};
+			const observer = new window.MutationObserver(() => {
+				if (shown()) observer.disconnect();
+			});
+			if (!shown())
+				observer.observe(card, {
+					childList: true,
+					subtree: true,
+					attributes: true,
+					attributeFilter: ["data-prediction"],
+				});
+			const key = (e: KeyboardEvent) => {
+				const ed = e.target;
+				if (
+					!(ed instanceof HTMLElement) ||
+					ed !== document.activeElement ||
+					!ed.matches('[data-input-scroll] [contenteditable="true"]') ||
+					ed.textContent ||
+					!stream.current ||
+					latest.current !== frame ||
+					refused.get(sessionId) === id ||
+					composing.current ||
+					pasting.current ||
+					!card.isConnected ||
+					card.dataset.composerSession !== String(sessionId) ||
+					document.hidden ||
+					e.isComposing ||
+					e.keyCode === 229 ||
+					e.defaultPrevented ||
+					e.repeat ||
+					e.altKey ||
+					e.ctrlKey ||
+					e.metaKey ||
+					e.shiftKey ||
+					!["Tab", "ArrowRight", "Escape"].includes(e.key) ||
+					ed.getAttribute("aria-expanded") === "true" ||
+					document.querySelector(
+						'[role="menu"]:not([hidden]),[role="listbox"]:not([hidden]),[aria-modal="true"]',
+					) ||
+					card.querySelector<HTMLElement>(
+						"[data-composer-placeholder] [data-prediction]",
+					)?.dataset.prediction !== id
+				)
+					return;
+				if (e.key === "Escape") {
+					refused.set(sessionId, id);
+					setFrame(null);
+					try {
+						stream.current.send({ reject: id });
+					} catch {
+						/* 重连后按身份再次通知 */
+					}
+				} else {
+					const span = inputActions.captureInsertion();
+					if (
+						span.draftRev !== rev ||
+						span.start ||
+						span.end ||
+						!inputActions.insertText(text, span)
+					)
+						return;
+					try {
+						stream.current?.send({ accepted: id });
+					} catch {
+						/* 已写入编辑器的内容不回滚 */
+					}
+				}
+				e.preventDefault();
+				e.stopPropagation();
+			};
+			card.addEventListener("keydown", key, true);
+			return () => {
+				observer.disconnect();
+				card.removeEventListener("keydown", key, true);
+				unregister();
+			};
+		}, [ready, frame, sessionId, rev, inputActions]);
+		return h("span", { ref: anchor, hidden: true });
+	}
+	ctx.slots.inject(overlay, () =>
+		ctx.slots.register(
+			{ name: overlay, id: "composer-predictions", order: 90 },
+			Anchor,
+		),
+	);
+}

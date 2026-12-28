@@ -1,0 +1,225 @@
+// 纯界面夹具。目录只有静态标签，不启动宿主、适配器或模型。
+import { Context } from "@deepseek-ai/cordis";
+import * as gateway from "@deepseek-ai/dsh-api-gateway/client";
+import { pathToFileURL } from "node:url";
+import { createRequire } from "node:module";
+import assert from "node:assert/strict";
+const require = createRequire(import.meta.url);
+const { JSDOM } = require("jsdom");
+const dom = new JSDOM("<main></main>");
+const { window } = dom;
+Object.assign(globalThis, {
+	window,
+	document: window.document,
+	IS_REACT_ACT_ENVIRONMENT: true,
+});
+const React = require("react");
+const { act, createElement: h } = React;
+const { createRoot } = require("react-dom/client");
+let client,
+	Settings,
+	copy,
+	language = "zh",
+	status = "conflict",
+	accept = true;
+window.__ModuleLoader__ = {
+	load({ factory }) {
+		client = factory((name) => {
+			assert.equal(name, "react");
+			return React;
+		});
+	},
+};
+await import(
+	process.env.DSH_OFFLINE_BUILD
+		? pathToFileURL(`${process.env.DSH_OFFLINE_BUILD}/dist/client.js`).href
+		: "../dist/client.js"
+);
+const root = createRoot(document.querySelector("main"));
+const group = {
+	id: "p1",
+	name: "Provider",
+	models: [{ id: "a", name: "Model A" }],
+};
+const ctx = new Context();
+ctx.provide("typert", {
+	remotes: {
+		register() {
+			return () => {};
+		},
+	},
+});
+let delayed;
+const commands = [];
+ctx.provide("connection", {
+	interactions: "none",
+	rpc: {
+		open() {
+			throw Error("no transport");
+		},
+		async call(_, endpoint, args) {
+			if (endpoint === "composerPredictions/manage") {
+				commands.push(args);
+				return {
+					ok: true,
+					value: {
+						tasks: 2,
+						valid: 2,
+						shown: 2,
+						accepted: 1,
+						elapsed: 800,
+						failed: 0,
+						protocol: 0,
+						measured: 0,
+						input: 0,
+						output: 0,
+						cycle: 0,
+						degraded: false,
+						blocked: false,
+					},
+				};
+			}
+			assert.equal(endpoint, "composerPredictions/availability");
+			if (delayed) {
+				const p = delayed;
+				delayed = undefined;
+				return p.promise;
+			}
+			return { ok: true, value: status };
+		},
+	},
+});
+await ctx.plugin(gateway);
+await ctx.plugin({
+	apply(child) {
+		child.provide("remote:models", {
+			catalog: async () => ({ ok: true, value: { groups: [group] } }),
+		});
+	},
+});
+ctx.provide("sessions", {});
+const services = {
+	locale: {
+		register(_, dict) {
+			copy = dict;
+			return () => {};
+		},
+		bind: () => (key) => copy[language][key],
+	},
+	slots: {
+		inject: (_, fn) => fn(),
+		register(opts, view) {
+			if (opts.name === "plugins.row.config") {
+				assert.equal(opts.key, "dsh-composer-predictions#composer-predictions");
+				Settings = view;
+			}
+			return () => {};
+		},
+	},
+};
+for (const [key, value] of Object.entries(services)) ctx.provide(key, value);
+await ctx.plugin(client);
+const writes = [];
+let form = {
+	state: {
+		status: "ready",
+		revision: 7,
+		writable: true,
+		value: { enabled: true, route: "session" },
+	},
+	async mutate(ops, revision) {
+		writes.push({ ops, revision });
+		return accept;
+	},
+};
+async function render() {
+	await act(async () => {
+		root.render(h(Settings, { view: "page", form }));
+	});
+}
+const body = () => document.body.textContent;
+const select = () => document.querySelector("select");
+const input = () => document.querySelector("input");
+async function choose(value) {
+	await act(async () => {
+		select().value = value;
+		select().dispatchEvent(new window.Event("change", { bubbles: true }));
+	});
+}
+await render();
+assert.ok(
+	body().includes(copy.zh.conflict) && body().includes(copy.zh.privacy),
+);
+assert.equal(select().value, "follow");
+assert.equal(input().checked, true);
+await choose("0");
+assert.deepEqual(writes.pop(), {
+	revision: 7,
+	ops: [{ op: "set", path: ["route"], value: { provider: "p1", model: "a" } }],
+});
+status = "clear";
+language = "en";
+form = {
+	...form,
+	state: {
+		...form.state,
+		revision: 8,
+		value: { enabled: true, route: { provider: "p1", model: "gone" } },
+	},
+};
+await render();
+assert.ok(
+	body().includes(copy.en.missing) &&
+		body().includes(copy.en.privacy) &&
+		!body().includes(copy.en.conflict),
+);
+await choose("follow");
+assert.deepEqual(writes.pop(), {
+	revision: 8,
+	ops: [{ op: "unset", path: ["route"] }],
+});
+accept = false;
+await act(async () => input().click());
+assert.deepEqual(writes.pop(), {
+	revision: 8,
+	ops: [{ op: "set", path: ["enabled"], value: false }],
+});
+assert.ok(body().includes(copy.en.failure) && input().checked);
+assert.ok(body().includes("50.0%"));
+const clickLabel = async (label) => {
+	await act(async () => {
+		[...document.querySelectorAll("button")]
+			.find((b) => b.textContent === label)
+			.click();
+	});
+};
+await clickLabel(copy.en.clear);
+await clickLabel(copy.en.cancel);
+assert.equal(commands.length, 1);
+await clickLabel(copy.en.clear);
+await clickLabel(copy.en.confirm);
+await clickLabel(copy.en.reset);
+await clickLabel(copy.en.confirm);
+assert.equal(commands.length, 3);
+form = { ...form, state: { ...form.state, writable: false } };
+await render();
+assert.ok(input().disabled && select().disabled);
+const late = Promise.withResolvers();
+delayed = late;
+const focus = () =>
+	act(async () => {
+		window.dispatchEvent(new window.Event("focus"));
+	});
+await focus();
+assert.equal(delayed, undefined);
+await focus();
+await act(async () => {
+	late.resolve({ ok: true, value: "conflict" });
+});
+assert.ok(!body().includes(copy.en.conflict));
+await act(async () => root.unmount());
+await ctx.fiber.dispose();
+window.close();
+console.log(
+	"PASS settings: zh/en, conflict, revision, route, missing, follow, failed write, read-only",
+);
