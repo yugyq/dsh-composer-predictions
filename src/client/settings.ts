@@ -1,3 +1,4 @@
+import { settingsStyle } from "./settings-style.ts";
 import {
 	createElement as h,
 	useEffect,
@@ -26,7 +27,18 @@ const zh = {
 	degraded:
 		"本地保存不可用，重启后记录可能丢失或已清除的建议可能恢复。请检查存储后重试。",
 	blocked: "部分模型不可用，请检查供应商与模型配置。",
-	summary: "任务 / 有效建议 / 展示 / 采纳",
+	stats: "使用统计",
+	local: "仅在本机累计",
+	tasks: "预测任务",
+	valid: "有效建议",
+	shown: "已展示",
+	accepted: "已采纳",
+	hint: "输入框为空时显示建议，采纳后由你发送。",
+	or: "或",
+	accept: "采纳",
+	dismiss: "拒绝",
+	scope: "查看数据范围与隐私说明",
+	cost: "默认开启。预测会发送会话上下文，可能产生额外费用。选择其他模型可能将数据发送给另一供应商。",
 	rate: "采纳率",
 	average: "平均耗时",
 	failures: "失败",
@@ -44,7 +56,6 @@ const zh = {
 	unknown: "无法确认旧版状态，请勿同时启用续笔与消息预测。",
 	privacy:
 		"默认开启。打开历史会话、重新启用、停止或失败后，即使没有发新消息也可能触发预测。DSH 会将模型可见的上下文和预测指令发送给所选模型，可能产生额外费用。上下文可包含系统与项目规则、运行环境、历史消息、推理、摘要、工具记录及附件。独立选择模型可能将这些数据交给另一供应商。DSH 可能读取、转换和上传附件，通过请求扩展附带日志及标识，也可能内部重试或故障切换。关闭上方开关可停止预测，已发出的请求仍可能计费。",
-	keys: "输入框为空时按 Tab 或 → 采纳，Esc 拒绝。采纳不会自动发送。",
 };
 const en: Record<keyof typeof zh, string> = {
 	clear: "Clear prediction cache",
@@ -59,7 +70,18 @@ const en: Record<keyof typeof zh, string> = {
 		"Storage unavailable. Records may be lost or cleared suggestions may return after restart. Check storage and retry.",
 	blocked:
 		"Some models are unavailable. Check the model and provider settings.",
-	summary: "Tasks / Valid / Shown / Accepted",
+	stats: "Usage",
+	local: "Stored locally",
+	tasks: "Tasks",
+	valid: "Suggestions",
+	shown: "Shown",
+	accepted: "Accepted",
+	hint: "Suggestions appear in an empty composer. You decide when to send.",
+	or: "or",
+	accept: "Accept",
+	dismiss: "Dismiss",
+	scope: "Data sharing and privacy",
+	cost: "Enabled by default. Sending context for predictions may cost extra. Choosing a different model may share data with another provider.",
 	rate: "Acceptance",
 	average: "Average latency",
 	failures: "Failures",
@@ -79,7 +101,6 @@ const en: Record<keyof typeof zh, string> = {
 	unknown: "Quill status is unknown. Avoid enabling both plugins together.",
 	privacy:
 		"Enabled by default. Opening history, re-enabling, stopping or a failed turn can trigger predictions without a new message. DSH sends model-visible context and prediction instructions to the selected model. Extra charges may apply. Context may include system and project rules, environment, messages, reasoning, summaries, tool records and attachments. A separate model may send this data to another provider. DSH may read, convert and upload attachments, include logs and identifiers via request extensions, retry or fail over. Turn off the switch above to stop predictions. Requests already sent may still incur charges.",
-	keys: "In an empty composer, press Tab or → to accept or Esc to dismiss. Accepting never sends the message.",
 };
 type Form = {
 	state: {
@@ -139,12 +160,22 @@ export function registerSettings(
 		const [overview, setOverview] = useState<Overview>();
 		const [pending, setPending] = useState<"clear" | "reset">();
 		const serial = useRef(0);
+		const actions = useRef<HTMLDivElement>(null);
+		const restoreFocus = useRef<string | null>(null);
+		useEffect(() => {
+			if (!restoreFocus.current) return;
+			const target = pending ? "cancel" : restoreFocus.current;
+			actions.current
+				?.querySelector<HTMLButtonElement>(`[data-action="${target}"]`)
+				?.focus();
+			if (!pending) restoreFocus.current = null;
+		}, [pending]);
 		async function manage(op: Command) {
 			const request = ++serial.current;
 			try {
 				const result = await (await mounted)?.manage(op);
 				if (request === serial.current) {
-					setOverview(result?.ok ? result.value : undefined);
+					if (result?.ok) setOverview(result.value);
 					if (!result?.ok && op !== "inspect") setFailed(true);
 				}
 			} catch {
@@ -212,7 +243,10 @@ export function registerSettings(
 				)
 			: -1;
 		const disabled =
-			busy || !current?.writable || current.revision === undefined;
+			busy ||
+			current?.status !== "ready" ||
+			!current.writable ||
+			current.revision === undefined;
 		async function save(op: Operation) {
 			if (!form || disabled || current?.revision === undefined) return;
 			setFailed(false);
@@ -225,25 +259,48 @@ export function registerSettings(
 				setBusy(false);
 			}
 		}
-		const notice = (message: string) => h("div", { role: "status" }, message);
+		const notice = (message: string) =>
+			h("div", { role: "status", className: "cp-notice" }, message);
 		const choose = (route?: Route) => void save(selectRoute(route));
+		const stat = (
+			label: keyof typeof zh,
+			value: number | string,
+			main = false,
+			extra?: ReturnType<typeof h>,
+		) =>
+			h(
+				"dl",
+				{ className: main ? "cp-primary" : undefined },
+				h("dt", null, t(label)),
+				h("dd", null, value, extra),
+			);
+		const rate = overview?.shown
+			? (100 * overview.accepted) / overview.shown
+			: undefined;
+		const closePrompt = () => setPending(undefined);
 		return h(
 			"section",
-			{
-				"aria-label": t("title"),
-				style: { display: "grid", gap: "12px", lineHeight: 1.6, minWidth: 0 },
-			},
+			{ className: "cp-prefs", "aria-label": t("title"), "aria-busy": busy },
+			h("style", null, settingsStyle),
 			status && status !== "clear" && notice(t(status)),
 			current?.status !== "ready" || !state
 				? notice(t("unavailable"))
 				: h(
 						"div",
-						{ style: { display: "grid", gap: "12px" } },
+						{ className: "cp-box" },
 						h(
 							"label",
-							null,
+							{ className: "cp-row cp-toggle" },
+							h(
+								"span",
+								null,
+								h("b", null, t("title")),
+								h("small", null, t("hint")),
+							),
 							h("input", {
 								type: "checkbox",
+								role: "switch",
+								"aria-label": t("title"),
 								checked: state.enabled !== false,
 								disabled,
 								onChange: (e: ChangeEvent<HTMLInputElement>) =>
@@ -253,22 +310,15 @@ export function registerSettings(
 										value: e.target.checked,
 									}),
 							}),
-							" ",
-							t("title"),
 						),
 						h(
 							"label",
-							{ style: { display: "grid", gap: "6px" } },
-							t("model"),
+							{ className: "cp-row cp-model" },
+							h("b", null, t("model")),
 							h(
 								"select",
 								{
-									style: {
-										maxWidth: "100%",
-										padding: "6px",
-										font: "inherit",
-										colorScheme: "light dark",
-									},
+									"aria-label": t("model"),
 									disabled: disabled || groups === undefined,
 									value: selected ? String(index) : "follow",
 									onChange: (e: ChangeEvent<HTMLSelectElement>) => {
@@ -290,111 +340,171 @@ export function registerSettings(
 								),
 							),
 						),
-						!current.writable && notice(t("readOnly")),
-						groups === null && notice(t("catalog")),
-						groups && selected && index === -1 && notice(t("missing")),
-						busy && notice(t("saving")),
-						failed && notice(t("failure")),
+						h(
+							"div",
+							{ className: "cp-row" },
+							h(
+								"div",
+								{ className: "cp-keys" },
+								h("kbd", null, "Tab"),
+								t("or"),
+								h("kbd", null, "→"),
+								t("accept"),
+								h("kbd", null, "Esc"),
+								t("dismiss"),
+							),
+						),
 					),
+			current && !current.writable && notice(t("readOnly")),
+			groups === null && notice(t("catalog")),
+			groups && selected && index === -1 && notice(t("missing")),
+			busy && notice(t("saving")),
+			failed && notice(t("failure")),
+			h(
+				"div",
+				null,
+				h("div", null, t("cost")),
+				h(
+					"details",
+					null,
+					h("summary", null, t("scope")),
+					h("small", null, t("privacy")),
+				),
+			),
+			overview?.degraded && notice(t("degraded")),
+			overview?.blocked && notice(t("blocked")),
 			overview &&
 				h(
 					"div",
-					{ style: { display: "grid", gap: "6px" } },
-					overview.degraded && notice(t("degraded")),
-					overview.blocked && notice(t("blocked")),
+					null,
 					h(
 						"div",
-						null,
-						t("summary"),
-						" · ",
-						[
-							overview.tasks,
-							overview.valid,
-							overview.shown,
-							overview.accepted,
-						].join(" / "),
+						{ className: "cp-heading" },
+						h("b", null, t("stats")),
+						h("small", null, t("local")),
 					),
 					h(
 						"div",
-						null,
-						t("rate"),
-						" ",
-						overview.shown
-							? `${((100 * overview.accepted) / overview.shown).toFixed(1)}%`
-							: "—",
-						" · ",
-						t("average"),
-						" ",
-						overview.valid
-							? `${Math.round(overview.elapsed / overview.valid)} ms`
-							: "—",
-						" · ",
-						t("failures"),
-						" ",
-						overview.failed,
+						{ className: "cp-stats" },
+						stat(
+							"rate",
+							rate === undefined ? "—" : `${rate.toFixed(1)}%`,
+							true,
+							rate === undefined
+								? undefined
+								: h(
+										"div",
+										{ className: "cp-track", "aria-hidden": true },
+										h("span", { style: { width: `${Math.min(rate, 100)}%` } }),
+									),
+						),
+						stat(
+							"average",
+							overview.valid
+								? `${Math.round(overview.elapsed / overview.valid)} ms`
+								: "—",
+							true,
+						),
+						h(
+							"div",
+							{ className: "cp-counts" },
+							...(["tasks", "valid", "shown", "accepted"] as const).map((k) =>
+								h(
+									"dl",
+									{ key: k },
+									h("dt", null, t(k)),
+									h("dd", null, overview[k]),
+								),
+							),
+						),
 					),
 					h(
 						"div",
-						null,
-						t("usage"),
-						" ",
-						overview.measured ? overview.input : "—",
-						" / ",
-						overview.measured ? overview.output : "—",
+						{ className: "cp-foot" },
+						h("span", null, t("failures"), " ", overview.failed),
+						h(
+							"span",
+							null,
+							t("usage"),
+							" ",
+							overview.measured ? overview.input : "—",
+							" / ",
+							overview.measured ? overview.output : "—",
+						),
 					),
+				),
+			overview &&
+				h(
+					"div",
+					{
+						className: "cp-actions",
+						ref: actions,
+						onKeyDown: (e: import("react").KeyboardEvent) => {
+							if (
+								e.key === "Escape" &&
+								pending &&
+								!busy &&
+								!e.nativeEvent.isComposing
+							) {
+								e.stopPropagation();
+								e.preventDefault();
+								closePrompt();
+							}
+						},
+					},
 					pending
-						? h(
-								"div",
-								null,
+						? [
 								h(
 									"p",
-									null,
+									{ key: "prompt", role: "alert" },
 									t(pending === "clear" ? "clearNote" : "resetNote"),
 								),
 								h(
 									"button",
 									{
+										key: "cancel",
+										"data-action": "cancel",
+										type: "button",
+										disabled: busy,
+										onClick: closePrompt,
+									},
+									t("cancel"),
+								),
+								h(
+									"button",
+									{
+										key: "confirm",
+										className: "cp-confirm",
 										type: "button",
 										disabled,
 										onClick: async () => {
 											setBusy(true);
 											setFailed(false);
 											await manage(pending);
-											setPending(undefined);
+											closePrompt();
 											setBusy(false);
 										},
 									},
 									t("confirm"),
 								),
+							]
+						: (["clear", "reset"] as const).map((op) =>
 								h(
 									"button",
 									{
 										type: "button",
-										disabled: busy,
-										onClick: () => setPending(undefined),
-									},
-									t("cancel"),
-								),
-							)
-						: h(
-								"div",
-								null,
-								...(["clear", "reset"] as const).map((op) =>
-									h(
-										"button",
-										{
-											key: op,
-											type: "button",
-											disabled,
-											onClick: () => setPending(op),
+										key: op,
+										disabled,
+										"data-action": op,
+										onClick: () => {
+											restoreFocus.current = op;
+											setPending(op);
 										},
-										t(op),
-									),
+									},
+									t(op),
 								),
 							),
 				),
-			h("div", null, t("keys")),
-			h("small", null, t("privacy")),
 		);
 	}
 	ctx.slots.inject(slot, () =>

@@ -152,6 +152,21 @@ assert.ok(
 );
 assert.equal(select().value, "follow");
 assert.equal(input().checked, true);
+assert.equal(input().getAttribute("role"), "switch");
+assert.equal(input().getAttribute("aria-label"), copy.zh.title);
+assert.equal(select().getAttribute("aria-label"), copy.zh.model);
+assert.equal(document.querySelector("details").open, false);
+assert.ok(body().includes(copy.zh.cost));
+assert.deepEqual(
+	[...document.querySelectorAll("kbd")].map((k) => k.textContent),
+	["Tab", "→", "Esc"],
+);
+assert.equal(document.querySelector(".cp-track span").style.width, "50%");
+assert.deepEqual(
+	[...document.querySelectorAll(".cp-counts dd")].map((d) => d.textContent),
+	["2", "2", "2", "1"],
+);
+assert.ok(body().includes("400 ms"));
 await choose("0");
 assert.deepEqual(writes.pop(), {
 	revision: 7,
@@ -194,6 +209,18 @@ const clickLabel = async (label) => {
 	});
 };
 await clickLabel(copy.en.clear);
+assert.equal(document.activeElement.textContent, copy.en.cancel);
+assert.equal(
+	document.querySelector('[role="alert"]').textContent,
+	copy.en.clearNote,
+);
+await act(async () => {
+	document.activeElement.dispatchEvent(
+		new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+	);
+});
+assert.equal(document.activeElement.textContent, copy.en.clear);
+await clickLabel(copy.en.clear);
 await clickLabel(copy.en.cancel);
 assert.equal(commands.length, 1);
 await clickLabel(copy.en.clear);
@@ -204,6 +231,9 @@ assert.equal(commands.length, 3);
 form = { ...form, state: { ...form.state, writable: false } };
 await render();
 assert.ok(input().disabled && select().disabled);
+assert.ok(
+	[...document.querySelectorAll(".cp-actions button")].every((b) => b.disabled),
+);
 const late = Promise.withResolvers();
 delayed = late;
 const focus = () =>
