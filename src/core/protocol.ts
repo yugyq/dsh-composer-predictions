@@ -1,7 +1,8 @@
 import type { StreamChunk } from "@deepseek-ai/dsh-llm";
 
-// undefined 表示协议错误，null 表示模型明确不给建议。
+export const maxOutputTokens = 4096;
 export type ProtocolIssue = "truncated" | "json" | "body" | "tool" | "ending";
+// undefined 表示协议错误，null 表示模型明确不给建议。
 export function parseSuggestion(
 	raw: string,
 	fail?: (issue: ProtocolIssue) => void,
@@ -65,7 +66,8 @@ export class ResponseReader {
 		) {
 			this.issue = "truncated";
 			this.reduced =
-				c.reason.maxTokens !== undefined && c.reason.maxTokens < 1024;
+				c.reason.maxTokens !== undefined &&
+				c.reason.maxTokens < maxOutputTokens;
 		}
 		if (
 			this.issue !== "ending" ||

@@ -76,6 +76,8 @@ test("协议诊断仅按明确结束事件判断截断，拒绝保留首个原�
 	for (const [text, reason, issue, reduced = false] of [
 		['{"suggestion":"ok"}', { kind: "max-tokens" }, "truncated"],
 		["", { kind: "max-tokens", maxTokens: 256 }, "truncated", true],
+		["", { kind: "max-tokens", maxTokens: 4095 }, "truncated", true],
+		["", { kind: "max-tokens", maxTokens: 4096 }, "truncated"],
 		["", { kind: "tool-calls" }, "tool"],
 		["", undefined, "ending"],
 		["", { kind: "other" }, "ending"],

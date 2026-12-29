@@ -15,7 +15,7 @@ export function recent(anchor: Anchor | undefined, now = Date.now()) {
 		Number.isFinite(anchor.time) &&
 		anchor.time > 0 &&
 		now >= anchor.time &&
-		now - anchor.time < 4 * 3600_000
+		now - anchor.time < 24 * 3600_000
 	);
 }
 export type Basis = {

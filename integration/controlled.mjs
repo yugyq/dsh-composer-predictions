@@ -431,7 +431,7 @@ async function run(mode) {
 	assert.equal(req.messages.at(-2).id, history.at(-1).id);
 	assert.ok(req.messages.some((m) => m.id === "tool"));
 	assert.equal(req.tools[0].name, "count");
-	assert.equal(req.maxTokens, 1024);
+	assert.equal(req.maxTokens, 4096);
 	assert.equal(req.sessionId, undefined);
 	if (mode === "normal") {
 		await until(() => placeholder.textContent === good);

@@ -41,8 +41,9 @@ test("T08 实际请求结束锚点跨轮复用，拒绝失败尝试、未完成�
 	assert.equal(anchor.time, 100);
 	assert.equal(recent(anchor, 99), false);
 	assert.equal(recent(anchor, 100), true);
-	assert.equal(recent(anchor, 100 + 14400000 - 1), true);
-	assert.equal(recent(anchor, 100 + 14400000), false);
+	assert.equal(recent(anchor, 100 + 14_400_000), true);
+	assert.equal(recent(anchor, 100 + 86_400_000 - 1), true);
+	assert.equal(recent(anchor, 100 + 86_400_000), false);
 	assert.equal(modelOf({ session }, anchor).reasoningEffort, "max");
 	assert.equal(modelOf({ session }, { ...anchor, model: "other" }), undefined);
 	push("assistant/attempt");
