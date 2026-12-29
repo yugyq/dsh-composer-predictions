@@ -32,6 +32,8 @@ Predictions pause when DSH reports legacy Quill enabled and are checked again wh
 
 The plugin stores the latest valid result and deduplication state per conversation and aggregate statistics locally through DSH. Dismissals and explicit empty results suppress further predictions for that context. A temporary failure requires a new trigger after a 60-second cooldown. Reopening or accepting the same result again does not inflate counts.
 
+Usage and cost details split known output tokens into successful tasks (including null), failures and unclassified usage (including historical data and cancellations). Protocol failures count once by first detected cause. Only explicit output-limit events count as truncation, with a subset for caps lowered by DSH. Past failures remain unclassified. Diagnostics store aggregate counts only.
+
 Disabling predictions retains the cache. Clearing the cache cancels tasks but keeps dismissals, empty results, protocol failures and cooldowns. It does not trigger a new call. Resetting statistics only affects new tasks. A DSH storage change triggers cleanup only when DSH confirms that the conversation is gone. If loading fails or the snapshot format is unknown, the plugin leaves the original file intact and works in memory. After restart, records may be lost, calls repeated or stale suggestions restored.
 
 ## Usage and estimates

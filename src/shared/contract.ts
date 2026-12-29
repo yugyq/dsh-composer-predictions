@@ -43,6 +43,16 @@ const counters = z.strictObject({
 	measured: count,
 	tasks: count,
 });
+const diagnostics = z.strictObject({
+	truncated: count,
+	reduced: count,
+	json: count,
+	body: count,
+	tool: count,
+	ending: count,
+	successOutput: count,
+	failureOutput: count,
+});
 export const statistics = counters.extend({
 	groups: z.array(counters.extend({ provider: z.string(), model: z.string() })),
 	cycle: count,
@@ -51,6 +61,7 @@ export const statistics = counters.extend({
 	accepted: count,
 	failed: count,
 	protocol: count,
+	diagnostics: diagnostics.optional(),
 	elapsed: count,
 });
 const overview = statistics.extend({
