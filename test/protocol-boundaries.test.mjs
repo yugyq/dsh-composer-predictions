@@ -72,3 +72,28 @@ test("T28 结束原因不能被合法正文覆盖", () => {
 		assert.equal(r.result(), undefined);
 	}
 });
+test("协议诊断仅按明确结束事件判断截断，拒绝保留首个原因", () => {
+	for (const [text, reason, issue, reduced = false] of [
+		['{"suggestion":"ok"}', { kind: "max-tokens" }, "truncated"],
+		["", { kind: "max-tokens", maxTokens: 256 }, "truncated", true],
+		["", { kind: "tool-calls" }, "tool"],
+		["", undefined, "ending"],
+		["", { kind: "other" }, "ending"],
+		["{", { kind: "stop" }, "json"],
+		['{"suggestion":3}', { kind: "stop" }, "json"],
+		['{"suggestion":"a","suggestion":"b"}', { kind: "stop" }, "json"],
+		[json("x".repeat(241)), { kind: "stop" }, "body"],
+		[json("a\nb"), { kind: "stop" }, "body"],
+	]) {
+		const r = new ResponseReader();
+		r.push({ type: "text-delta", index: 0, text });
+		if (reason) r.push({ type: "finish", reason });
+		assert.equal(r.result(), undefined);
+		assert.equal(r.issue, issue);
+		assert.equal(r.reduced, reduced);
+	}
+	const r = new ResponseReader();
+	r.push({ type: "tool-call-delta" });
+	r.push({ type: "finish", reason: { kind: "max-tokens" } });
+	assert.equal(r.issue, "tool");
+});

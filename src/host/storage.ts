@@ -1,6 +1,6 @@
 import type { Context } from "@deepseek-ai/cordis";
 import { z } from "zod";
-import { Demand } from "../core/demand.ts";
+import { Demand, emptyDiagnostics } from "../core/demand.ts";
 import { parseSuggestion } from "../core/protocol.ts";
 import { statistics } from "../shared/contract.ts";
 
@@ -92,7 +92,10 @@ export class LocalState extends Demand {
 				const parsed = entry.safeParse(raw);
 				if (parsed.success) this.records.set(...parsed.data);
 			}
-			this.stats = result.stats;
+			this.stats = {
+				...result.stats,
+				diagnostics: result.stats.diagnostics ?? emptyDiagnostics(),
+			};
 		}
 		this.writable = true;
 	}

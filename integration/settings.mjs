@@ -67,6 +67,16 @@ ctx.provide("connection", {
 						elapsed: 800,
 						failed: 0,
 						protocol: 0,
+						diagnostics: {
+							truncated: 0,
+							reduced: 0,
+							json: 0,
+							body: 0,
+							tool: 0,
+							ending: 0,
+							successOutput: 0,
+							failureOutput: 0,
+						},
 						measured: 0,
 						groups: [],
 						charges: [],
@@ -144,6 +154,7 @@ assert.ok(
 );
 assert.equal(select(), null);
 assert.ok(body().includes(copy.zh.unknownCost));
+assert.ok(body().includes("输出截断 0"));
 assert.equal(input().getAttribute("role"), "switch");
 assert.equal(input().getAttribute("aria-label"), copy.zh.title);
 assert.equal(document.querySelector("details").open, false);

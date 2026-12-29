@@ -179,8 +179,10 @@ export function startUsage(stats: Ledger, r: Route) {
 		settle(current: Ledger, at: number, official: boolean) {
 			if (settled) return;
 			settled = true;
-			if (current === stats && snapshot)
+			if (current === stats && snapshot) {
 				record(stats, r, snapshot, at, official);
+				return snapshot.outputTokens;
+			}
 		},
 	};
 }

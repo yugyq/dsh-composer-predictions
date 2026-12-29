@@ -50,7 +50,7 @@ test("T13/T17 拒绝与 null 不因清缓存、重开或换模型自动解除", 
 });
 test("T08/T10 协议失败仅限制原模型，不计作 null 或时间冷却", () => {
 	const d = new Demand();
-	done(d, { kind: "protocol" });
+	done(d, { kind: "protocol", issue: "json" });
 	d.clear();
 	assert.equal(can(d, route, 1e9), false);
 	assert.ok(can(d, other));
@@ -369,4 +369,62 @@ test("T19 内容和参数不兼容不会触发临时冷却后的重试", () => {
 		assert.equal(can(d, route, 990000), false);
 		assert.equal(d.canStart("A", "next", route, 990000), true);
 	}
+});
+test("旧统计不回填诊断，持久化仅累计新任务和已知输出", async () => {
+	const old = { ...totals(), tasks: 13, failed: 4, protocol: 4, output: 6766 };
+	delete old.diagnostics;
+	let data = { format: 2, records: [], stats: old };
+	const unit = {
+		loadAll: async () => ({ global: data }),
+		setGlobal: async (x) => {
+			data = x;
+		},
+		close: async () => {},
+	};
+	const state = fixtureState(unit);
+	await state.loaded;
+	assert.equal(state.stats.protocol, 4);
+	assert.deepEqual(state.stats.diagnostics, totals().diagnostics);
+	const { startUsage } = await import("../src/core/usage.ts");
+	function finish(out, n) {
+		const m = startUsage(state.stats, route);
+		m.update({ inputTokens: 1, outputTokens: 1 });
+		m.update({ inputTokens: 1, outputTokens: n });
+		const output = m.settle(state.stats, 0, false);
+		assert.equal(m.settle(state.stats, 0, false), undefined);
+		state.finish("s", "k", "id", route, out, 0, 10, output);
+	}
+	finish({ kind: "ready", text: "test" }, 20);
+	finish({ kind: "empty" }, 6);
+	finish({ kind: "temporary" }, 7);
+	finish({ kind: "skip" }, 10);
+	for (const issue of ["truncated", "json", "body", "tool", "ending"])
+		finish({ kind: "protocol", issue, reduced: issue === "truncated" }, 100);
+	state.finish(
+		"old",
+		"k",
+		"id",
+		route,
+		{ kind: "protocol", issue: "json" },
+		9,
+		0,
+		23,
+	);
+	await state.save();
+	await state.close();
+	const next = fixtureState(unit);
+	await next.loaded;
+	assert.equal(next.stats.protocol, 9);
+	assert.equal(next.stats.output, 7309);
+	assert.deepEqual(next.stats.diagnostics, {
+		successOutput: 26,
+		failureOutput: 507,
+		truncated: 1,
+		reduced: 1,
+		json: 1,
+		body: 1,
+		tool: 1,
+		ending: 1,
+	});
+	await next.close();
 });

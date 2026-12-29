@@ -233,7 +233,7 @@ export function apply(ctx: Context, config: Options = {}) {
 		const finish = (out: Outcome) => {
 			if (finished || signal.aborted || r.round !== task || disposed) return;
 			finished = true;
-			settle();
+			const output = settle();
 			state.finish(
 				id,
 				out.kind === "config" && info.anchor ? info.anchor.id : info.key,
@@ -242,6 +242,7 @@ export function apply(ctx: Context, config: Options = {}) {
 				out,
 				cycle,
 				performance.now() - start,
+				output,
 			);
 			void state.save();
 			if (out.kind !== "ready") {

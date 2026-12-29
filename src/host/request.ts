@@ -129,6 +129,11 @@ export async function predict(
 		if (!latestSupported(input.messages, latest, prepared.inputModalities))
 			return;
 		const reader = new ResponseReader();
+		const protocol = () => ({
+			kind: "protocol" as const,
+			issue: reader.issue,
+			reduced: reader.reduced,
+		});
 		// 只走独立模型流，不进入 Agent 循环。请求发出后切换窗口不再中止。
 		onSend();
 		for await (const chunk of prepared.stream({
@@ -143,12 +148,12 @@ export async function predict(
 				(chunk.reason.kind === "error" || chunk.reason.kind === "aborted")
 			)
 				return failureOf(chunk.reason);
-			if (!reader.push(chunk)) return { kind: "protocol" };
+			if (!reader.push(chunk)) return protocol();
 		}
 		if (signal.aborted) return;
 		const value = reader.result();
 		return value === undefined
-			? { kind: "protocol" }
+			? protocol()
 			: value === null
 				? { kind: "empty" }
 				: { kind: "ready", text: value };

@@ -1,4 +1,5 @@
-import { ledger, record, type Usage } from "./usage.ts";
+import type { ProtocolIssue } from "./protocol.ts";
+import { ledger } from "./usage.ts";
 
 export type { Usage } from "./usage.ts";
 
@@ -8,7 +9,8 @@ export type Failure =
 export type Outcome =
 	| { kind: "ready"; text: string }
 	| { kind: "empty" | "skip" }
-	| { kind: Failure; delay?: number };
+	| { kind: "protocol"; issue: ProtocolIssue; reduced?: boolean }
+	| { kind: Exclude<Failure, "protocol">; delay?: number };
 export type RecordState = { key: string } & (
 	| { kind: "running" | "empty" | "rejected" }
 	| {
@@ -82,6 +84,18 @@ export function failureOf(error: unknown): Outcome {
 	return { kind: "temporary" };
 }
 
+export function emptyDiagnostics() {
+	return {
+		truncated: 0,
+		reduced: 0,
+		json: 0,
+		body: 0,
+		tool: 0,
+		ending: 0,
+		successOutput: 0,
+		failureOutput: 0,
+	};
+}
 export function totals(cycle = 0) {
 	return {
 		cycle,
@@ -91,6 +105,7 @@ export function totals(cycle = 0) {
 		accepted: 0,
 		failed: 0,
 		protocol: 0,
+		diagnostics: emptyDiagnostics(),
 		elapsed: 0,
 	};
 }
@@ -120,19 +135,21 @@ export class Demand {
 		out: Outcome,
 		cycle: number,
 		elapsed: number,
-		usage?: Usage,
+		output = 0,
 		now = Date.now(),
 	) {
 		const stats = cycle === this.stats.cycle ? this.stats : undefined;
-		if (stats && usage) record(stats, route, usage, now);
 		const target = routeKey(route);
 		if (
 			stats &&
 			out.kind !== "ready" &&
 			out.kind !== "empty" &&
 			out.kind !== "skip"
-		)
+		) {
 			stats.failed++;
+			stats.diagnostics.failureOutput += output;
+		} else if (stats && (out.kind === "ready" || out.kind === "empty"))
+			stats.diagnostics.successOutput += output;
 		switch (out.kind) {
 			case "ready":
 				if (stats) {
@@ -154,7 +171,12 @@ export class Demand {
 				break;
 			case "protocol":
 			case "capacity":
-				if (stats && out.kind === "protocol") stats.protocol++;
+				if (stats && out.kind === "protocol") {
+					stats.protocol++;
+					if (out.issue) stats.diagnostics[out.issue]++;
+					if (out.issue === "truncated" && out.reduced)
+						stats.diagnostics.reduced++;
+				}
 				this.records.set(session, { key, kind: out.kind, route: target });
 				break;
 			case "temporary":

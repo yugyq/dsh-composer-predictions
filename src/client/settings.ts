@@ -45,6 +45,15 @@ const zh = {
 	amount: "已知估算费用",
 	covered: "计价覆盖率",
 	details: "用量与费用明细",
+	outcomes: "已知输出 Token（成功含无建议 / 失败 / 未归类）",
+	issues: "协议失败",
+	truncated: "输出截断",
+	reduced: "其中宿主调低上限",
+	json: "JSON 格式",
+	body: "正文违规",
+	tool: "工具调用",
+	ending: "异常结束",
+	legacy: "未分类",
 	unknownCost: "费用未知",
 	breakdown: "未缓存 / 读取 / 写入",
 	partial: "缓存分项不完整",
@@ -96,6 +105,15 @@ const en: Record<keyof typeof zh, string> = {
 	amount: "Known estimate",
 	covered: "Pricing coverage",
 	details: "Usage and cost details",
+	outcomes: "Known output tokens (success incl. null / failure / unclassified)",
+	issues: "Protocol failures",
+	truncated: "Truncated",
+	reduced: "Of which host lowered cap",
+	json: "JSON format",
+	body: "Invalid suggestion",
+	tool: "Tool call",
+	ending: "Abnormal end",
+	legacy: "Unclassified",
 	unknownCost: "Cost unknown",
 	breakdown: "Uncached / read / write",
 	partial: "Incomplete cache data",
@@ -182,6 +200,45 @@ function usagePanel(o: Overview, t: T) {
 			c.complete < c.measured && h("span", null, t("partial")),
 		);
 	}
+	function diagnostics() {
+		const d = o.diagnostics;
+		if (!d) return null;
+		const legacy =
+			o.protocol - d.truncated - d.json - d.body - d.tool - d.ending;
+		return h(
+			"div",
+			{ className: "cp-detail" },
+			h(
+				"div",
+				null,
+				t("outcomes"),
+				" ",
+				[
+					d.successOutput,
+					d.failureOutput,
+					o.output - d.successOutput - d.failureOutput,
+				].join(" / "),
+			),
+			h(
+				"div",
+				{ className: "cp-meter" },
+				h("b", null, t("issues"), " ", o.protocol),
+				...(
+					[
+						"truncated",
+						"reduced",
+						"json",
+						"body",
+						"tool",
+						"ending",
+						"legacy",
+					] as const
+				).map((k) =>
+					h("span", { key: k }, t(k), " ", k === "legacy" ? legacy : d[k]),
+				),
+			),
+		);
+	}
 	function details(c: Meter) {
 		return h(
 			"div",
@@ -235,6 +292,7 @@ function usagePanel(o: Overview, t: T) {
 			null,
 			h("summary", null, t("details")),
 			details(o),
+			diagnostics(),
 			...o.groups.map((g) =>
 				h(
 					"div",
