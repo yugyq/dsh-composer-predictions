@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { remoteInfo } from "../src/shared/contract.ts";
 import { readFileSync } from "node:fs";
-import { rowKey, legacyName } from "../src/shared/preferences.ts";
+import { bundleKey, configId, legacyName } from "../src/shared/preferences.ts";
 import { TYPERT } from "../src/typert.ts";
 test("T18 订阅绑定单会话，禁止上传草稿和额外字段", () => {
 	const [watch] = remoteInfo.descriptors;
@@ -25,7 +25,8 @@ test("T14/T18 更名后组件、设置和远程服务使用同一身份", () => 
 		"utf8",
 	);
 	assert.equal(pkg.name, "dsh-composer-quill-next");
-	assert.equal(rowKey, pkg.name + "#composer-quill-next");
+	assert.equal(bundleKey, pkg.name);
+	assert.equal(configId, "composer-quill-next");
 	assert.equal(TYPERT.package, pkg.name);
 	assert.match(
 		patch,

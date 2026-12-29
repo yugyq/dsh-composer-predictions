@@ -8,7 +8,9 @@ import * as gateway from "@deepseek-ai/dsh-api-gateway/client";
 
 const require = createRequire(import.meta.url);
 const { JSDOM } = require("jsdom");
-const dom = new JSDOM("<main></main>");
+const dom = new JSDOM(
+	'<section data-plugin-config><main></main></section><div id="parts"><section data-plugin-rows><ul><li data-plugin-row></li></ul></section></div>',
+);
 const { window } = dom;
 Object.assign(globalThis, {
 	window,
@@ -106,7 +108,22 @@ ctx.provide("connection", {
 });
 await ctx.plugin(gateway);
 ctx.provide("sessions", {});
+const listeners = new Set();
+const sharedForm = {
+	getSnapshot: () => form.state,
+	subscribe(listener) {
+		listeners.add(listener);
+		return () => listeners.delete(listener);
+	},
+	mutate: (...args) => form.mutate(...args),
+};
 const services = {
+	configForms: {
+		get(id) {
+			assert.equal(id, "composer-quill-next");
+			return sharedForm;
+		},
+	},
 	locale: {
 		register(_, dict) {
 			copy = dict;
@@ -117,8 +134,9 @@ const services = {
 	slots: {
 		inject: (_, fn) => fn(),
 		register(opts, view) {
-			if (opts.name === "plugins.row.config") {
-				assert.equal(opts.key, "dsh-composer-quill-next#composer-quill-next");
+			assert.notEqual(opts.name, "plugins.row.config");
+			if (opts.name === "plugins.bundle.config") {
+				assert.equal(opts.key, "dsh-composer-quill-next");
 				Settings = view;
 			}
 			return () => {};
@@ -142,13 +160,32 @@ let form = {
 };
 async function render() {
 	await act(async () => {
-		root.render(h(Settings, { view: "page", form }));
+		root.render(h(Settings, { view: "page" }));
 	});
 }
 const body = () => document.body.textContent;
 const select = () => document.querySelector("select");
 const input = () => document.querySelector("input");
 await render();
+// RC1 的插件配置页与原生组件列表是兄弟节点，停用或失败时必须保留恢复入口。
+const parts = document.querySelector("#parts");
+const row = parts.querySelector("li");
+const hideRule = [
+	...document.querySelector(".cp-prefs style").sheet.cssRules,
+].find((rule) => rule.selectorText?.includes("data-plugin-rows"));
+assert.equal(hideRule.style.display, "none");
+const hidden = () => parts.matches(hideRule.selectorText);
+assert.ok(hidden());
+for (const state of ["off", "failed"]) {
+	row.dataset.state = state;
+	assert.ok(!hidden());
+}
+delete row.dataset.state;
+const second = row.cloneNode();
+row.after(second);
+assert.ok(!hidden());
+second.remove();
+assert.ok(hidden());
 assert.ok(
 	body().includes(copy.zh.conflict) && body().includes(copy.zh.privacy),
 );
@@ -219,7 +256,10 @@ await clickLabel(copy.en.reset);
 await clickLabel(copy.en.confirm);
 assert.equal(commands.length, 3);
 form = { ...form, state: { ...form.state, writable: false } };
-await render();
+assert.equal(listeners.size, 1);
+await act(async () => {
+	for (const notify of listeners) notify();
+});
 assert.ok(input().disabled && !select());
 assert.ok(
 	[...document.querySelectorAll(".cp-actions button")].every((b) => b.disabled),
@@ -238,6 +278,7 @@ await act(async () => {
 });
 assert.ok(!body().includes(copy.en.conflict));
 await act(async () => root.unmount());
+assert.equal(listeners.size, 0);
 await ctx.fiber.dispose();
 window.close();
 console.log(
