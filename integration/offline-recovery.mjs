@@ -109,7 +109,7 @@ async function mount(persistence) {
 				peer: { principal: { kind: "owner" } },
 				uplink: () => readable,
 			},
-		}).composerPredictions;
+		}).composerQuillNext;
 		const stream = owner.watch({ sessionId: session.id }, life.signal);
 		const loop = (async () => {
 			for await (const item of stream) snapshots.push(item);
@@ -186,6 +186,7 @@ try {
 				: {
 						kind,
 						route: routeKey(route),
+						...(kind === "config" ? { key: "answer" } : {}),
 						...(kind === "temporary" ? { until: Date.now() + 40000 } : {}),
 					},
 		);
@@ -209,6 +210,15 @@ try {
 		mock.timers.tick(1);
 		await settle();
 		assert.equal(projection, kind === "temporary" ? 1 : 0);
+		if (kind === "config") {
+			events[2].data.message.id = "new-answer";
+			await client.send({ eligible: false });
+			await client.send({ eligible: true });
+			mock.timers.tick(500);
+			await settle();
+			assert.equal(projection, 1);
+			events[2].data.message.id = "answer";
+		}
 		projection = 0;
 		await host.close();
 	}

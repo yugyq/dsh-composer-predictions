@@ -3,7 +3,12 @@ import type { Agent } from "@deepseek-ai/dsh-agent";
 import type {} from "@deepseek-ai/dsh-goal";
 import type { Session } from "@deepseek-ai/dsh-session";
 
-export type Anchor = { provider: string; model: string; time: number };
+export type Anchor = {
+	id: string;
+	provider: string;
+	model: string;
+	time: number;
+};
 export function recent(anchor: Anchor | undefined, now = Date.now()) {
 	return (
 		!!anchor &&
@@ -43,6 +48,7 @@ export async function basis(s: Session): Promise<Basis | undefined> {
 					const source = e.data.message.source;
 					if (source?.kind === "model")
 						anchor = {
+							id: e.data.message.id,
 							time: e.time,
 							provider: source.provider,
 							model: source.model,

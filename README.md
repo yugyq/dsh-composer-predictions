@@ -1,4 +1,4 @@
-# Composer Predictions
+# Quill Next
 
 [简体中文](README.zh.md)
 
@@ -6,9 +6,15 @@ Development build for DSH 0.4.0-rc.1. The release candidate still needs Windows 
 
 **Predictions can reveal quiz answers.** To practice without hints, turn off automatic predictions in the plugin settings before starting a quiz. Suggestions are never sent automatically.
 
+## Installation
+
+1. Download the dsh-composer-quill-next .tgz and checksum from [GitHub Releases](https://github.com/yugyq/dsh-composer-quill-next/releases) when published. Source archives omit compiled files.
+2. Compare the published SHA-256 with `Get-FileHash -Algorithm SHA256 -LiteralPath '.\dsh-composer-quill-next-1.0.0-alpha.1.tgz'` in PowerShell, using the actual downloaded filename.
+3. In DSH, use Plugins → Add plugin to select the verified local .tgz. Check the package name and version and review costs before enabling. Avoid enabling multiple suggestion plugins together.
+
 ## Before enabling
 
-**Back up before upgrading.** The one-time migration removes the separate model setting and resets prediction records, dismissals, cooldowns and usage totals. It keeps the switch and drafts. An enabled plugin may trigger predictions on upgrade.
+**Fresh installation.** Quill Next starts with its own settings and statistics. It does not import other plugins’ data. Leaving a conversation may allow an already sent request to finish, incur charges and cache a suggestion.
 
 Predictions are on by default. Opening an old conversation, restoring a window, restarting, re-enabling predictions, or stopping a task can send existing context to the model and incur charges without a new message. Normal completion can trigger immediately. Other eligible states require 500 ms of continuous availability. Visiting several conversations can trigger separate calls. DSH may retry or fail over, and cancelled requests can still incur charges.
 
@@ -18,7 +24,7 @@ The plugin does not send unsent draft text to the Host, execute suggested tools 
 
 ## Usage and controls
 
-Open Composer Predictions in the DSH plugin manager and open its component configuration. Turn off **Predict the next message** to stop predictions, or disable the plugin. The plugin does not manage credentials.
+Open Quill Next in the DSH plugin manager and open its component configuration. Turn off **Predict the next message** to stop predictions, or disable the plugin. The plugin does not manage credentials.
 
 With an empty focused composer, Tab or Right Arrow accepts without sending. Use Ctrl+Z for native undo. Typing or attaching a file hides the suggestion until cleared. Escape dismisses it.
 
@@ -39,3 +45,7 @@ Pricing and holiday references checked on 2026-12-29 include [DeepSeek](https://
 ## Development
 
 Use Node.js 24 and pnpm 11. Run pnpm install --frozen-lockfile and then node scripts/offline.mjs --ui for isolated checks and build. See integration/README.md in the source tree for controlled testing requirements.
+
+## License
+
+[MIT](LICENSE) © 2026 yugyq

@@ -67,7 +67,7 @@ c.provide("storage", {
 });
 apply(c, config);
 assert.deepEqual(
-	remoteMethods(c.composerPredictions)
+	remoteMethods(c.composerQuillNext)
 		.map((m) => m.method)
 		.sort(),
 	TYPERT.invocations.map((m) => m.method).sort(),
@@ -80,7 +80,7 @@ const owner = c.extend({
 		peer: { principal: { kind: "owner" } },
 		uplink: () => readable,
 	},
-}).composerPredictions;
+}).composerQuillNext;
 const stream = owner.watch({ sessionId: s.id }, life.signal);
 const consume = (async () => {
 	for await (const f of stream) frames.push(f);
@@ -217,7 +217,7 @@ try {
 	absent();
 	const guest = c.extend({
 		invocation: { peer: { principal: { kind: "guest" } } },
-	}).composerPredictions;
+	}).composerQuillNext;
 	assert.throws(() => guest.manage("clear"), /Owner/);
 	assert.equal(c.get("llm"), undefined);
 	assert.ok(persisted);

@@ -1,4 +1,4 @@
-name: Composer Predictions
+name: Quill Next
 
 on:
   pull_request:

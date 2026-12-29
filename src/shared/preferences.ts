@@ -1,6 +1,6 @@
 export type Route = { provider: string; model: string };
 export type Preferences = { enabled?: boolean };
-export const rowKey = "dsh-composer-predictions#composer-predictions";
+export const rowKey = "dsh-composer-quill-next#composer-quill-next";
 export const legacyName = "dsh-composer-quill";
 export function validRoute(r: Route | undefined): r is Route {
 	return (

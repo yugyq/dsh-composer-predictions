@@ -109,7 +109,7 @@ function storage() {
 		broken = false;
 	const kv = {
 		open: async (descriptor) => {
-			assert.equal(descriptor.name, "composer_predictions");
+			assert.equal(descriptor.name, "composer_quill_next");
 			return {
 				loadAll: async () => ({ global: structuredClone(global) }),
 				setGlobal: async (data) => {
@@ -355,4 +355,18 @@ test("T15/T18 同一结果另一窗口先拒绝，迟到的有效采纳按周期
 	assert.deepEqual([d.stats.shown, d.stats.accepted], [1, 1]);
 	d.stats = totals(1);
 	assert.equal(d.action("A", "r", "shown"), false);
+});
+
+test("T19 内容和参数不兼容不会触发临时冷却后的重试", () => {
+	for (const code of ["UNSUPPORTED_OPTION", "UNSUPPORTED_CONTENT"]) {
+		const d = new Demand();
+		const out = failureOf({ failure: { code } });
+		assert.equal(
+			out.kind,
+			code === "UNSUPPORTED_CONTENT" ? "capacity" : "config",
+		);
+		done(d, out);
+		assert.equal(can(d, route, 990000), false);
+		assert.equal(d.canStart("A", "next", route, 990000), true);
+	}
 });

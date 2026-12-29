@@ -185,7 +185,7 @@ log.length = 0;
 for (const key in trace) trace[key] = 0;
 ctx.provide("typert", {
 	resources: { entries: () => [{ kind: "session", field: "sessionId" }] },
-	local: new Map([["composerPredictions/watch", TYPERT.invocations[0]]]),
+	local: new Map([["composerQuillNext/watch", TYPERT.invocations[0]]]),
 });
 ctx.provide("remoteAccess", {
 	decide: ({ resources }) => {
@@ -196,7 +196,7 @@ ctx.provide("remoteAccess", {
 });
 new TypertGatewayService(ctx, {});
 apply(ctx);
-const method = remoteMethods(ctx.composerPredictions).find(
+const method = remoteMethods(ctx.composerQuillNext).find(
 	(m) => m.method === "watch",
 );
 const desc = TYPERT.invocations.find((d) => d.method === "watch");
@@ -234,7 +234,7 @@ const remote = {
 		assert.equal(info.descriptors[0].id, desc.id);
 		return async () => {};
 	},
-	composerPredictions: {
+	composerQuillNext: {
 		watch(req, signal) {
 			const input = desc.parameters[0].codec.create().parse(req);
 			assert.equal(method.resources.session(input), session.id);
@@ -297,9 +297,7 @@ window.__ModuleLoader__ = {
 await import("../dist/client.js");
 client.apply({
 	get: (name) =>
-		name === "remote:composerPredictions"
-			? remote.composerPredictions
-			: undefined,
+		name === "remote:composerQuillNext" ? remote.composerQuillNext : undefined,
 	slots,
 	remote,
 	effect: (fn) => fn(),

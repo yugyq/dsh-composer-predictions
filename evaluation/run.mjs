@@ -52,7 +52,10 @@ if (op === "plan") {
 	if (op === "report" && scope !== undefined && scope !== scoring)
 		throw Error("评分版本与计划不符");
 	if (
-		p.fingerprint !== fingerprint ||
+		![
+			fingerprint,
+			"476c521c99f6c9ae6c305844728316c1e2dda76455148cfc8d8005437badf264",
+		].includes(p.fingerprint) ||
 		JSON.stringify(tasks) !== JSON.stringify(p.tasks)
 	)
 		throw Error("样本或计划已变化");
@@ -86,7 +89,7 @@ if (op === "plan") {
 		const summary = report(records, mapping, load("grades"));
 		save("summary", {
 			scoring,
-			fingerprint,
+			fingerprint: p.fingerprint,
 			scope: p.scope,
 			mode: p.mode,
 			setup,

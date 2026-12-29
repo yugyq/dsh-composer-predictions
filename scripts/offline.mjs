@@ -69,6 +69,7 @@ try {
 		"cordis.patch.yml",
 		"README.md",
 		"README.zh.md",
+		"LICENSE",
 	])
 		await copyFile(join(root, name), join(stage, name));
 	await cp(join(root, "locale"), join(stage, "locale"), { recursive: true });
@@ -96,6 +97,10 @@ try {
 	run("scripts/build.mjs");
 	run("evaluation/check.mjs");
 	const p = JSON.parse(await readFile(join(stage, "package.json"), "utf8"));
+	assert.equal(p.name, "dsh-composer-quill-next");
+	assert.equal(p.private, true);
+	assert.equal(p.license, "MIT");
+	assert.match(await readFile(join(stage, "LICENSE"), "utf8"), /MIT License/);
 	for (const target of Object.values(p.exports)) {
 		if (!target.includes("*")) await readFile(resolve(stage, target));
 	}
@@ -126,6 +131,7 @@ try {
 		[
 			"README.md",
 			"README.zh.md",
+			"LICENSE",
 			"cordis.patch.yml",
 			"dist/client.js",
 			"dist/index.js",
@@ -150,8 +156,8 @@ try {
 	assert.equal(extraction.status, 0, extraction.stderr?.toString());
 	// DSH 用 zh 查找插件元数据，仅将文档 lang 设为 zh-CN。
 	for (const [language, title] of [
-		["zh", "消息预测"],
-		["en", "Composer Predictions"],
+		["zh", "Quill Next · 续笔"],
+		["en", "Quill Next"],
 	]) {
 		const { meta } = JSON.parse(
 			await readFile(

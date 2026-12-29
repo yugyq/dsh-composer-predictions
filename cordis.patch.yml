@@ -1,3 +1,3 @@
 - insert:
-    - id: composer-predictions
-      name: dsh-composer-predictions
+    - id: composer-quill-next
+      name: dsh-composer-quill-next

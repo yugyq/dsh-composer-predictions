@@ -5,10 +5,12 @@ import { prompt } from "../src/core/prompt.ts";
 import { parseSuggestion, ResponseReader } from "../src/core/protocol.ts";
 import { Round } from "../src/core/round.ts";
 
-test("T06 冻结附录 A 保持逐字一致", () => {
+test("T06 第 96 份提示词仅清除段落分隔转义符", () => {
+	assert.equal(prompt.split("\n\n").length, 5);
+	assert.ok(!prompt.includes("\\"));
 	assert.equal(
 		createHash("sha256").update(prompt).digest("hex"),
-		"b3fbacfc9c6edb73db563a0d712b81f28dbbc6335687c8a9ad6e78313aede146",
+		"9650bc30bd53b3572e970221c1b564f9b153ce0e44f81d61814487adf227605d",
 	);
 });
 const parse = (suggestion) => parseSuggestion(JSON.stringify({ suggestion }));
