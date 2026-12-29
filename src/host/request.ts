@@ -2,7 +2,7 @@ import type { Context } from "@deepseek-ai/cordis";
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import { failureOf, type Outcome, type Usage } from "../core/demand.ts";
 import { prompt } from "../core/prompt.ts";
-import { ResponseReader } from "../core/protocol.ts";
+import { maxOutputTokens, ResponseReader } from "../core/protocol.ts";
 import { validRoute } from "../shared/preferences.ts";
 import type { Anchor } from "./context.ts";
 
@@ -109,7 +109,7 @@ export async function predict(
 		const { route, ...history } = input;
 		let compatible = false;
 		const prepared = await ctx.llm.prepareCall(
-			{ ...route, maxTokens: 1024 },
+			{ ...route, maxTokens: maxOutputTokens },
 			signal,
 			(controls, info) => {
 				compatible = acceptsEffort(route.reasoningEffort, info.reasoning);
@@ -122,7 +122,7 @@ export async function predict(
 			!compatible ||
 			actual.provider !== route.provider ||
 			actual.model !== route.model ||
-			actual.maxTokens !== 1024 ||
+			actual.maxTokens !== maxOutputTokens ||
 			actual.reasoningEffort !== route.reasoningEffort
 		)
 			return { kind: "config" };

@@ -147,7 +147,7 @@ try {
 		accepted: false,
 	});
 	// 历史结果跨越生成窗口后仍可在两个窗口恢复。
-	mock.timers.tick(14400000);
+	mock.timers.tick(86_400_000);
 	let host = await mount();
 	const first = await host.connect(),
 		second = await host.connect();

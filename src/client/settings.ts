@@ -74,7 +74,7 @@ const zh = {
 	conflict: "旧版续笔已启用，消息预测已暂停。停用旧版后自动重新检查。",
 	unknown: "无法确认旧版状态，请勿同时启用续笔与消息预测。",
 	privacy:
-		"默认开启。打开历史会话、重新启用、停止或失败后，即使没有发新消息也可能触发预测。DSH 会将模型可见的上下文和预测指令发送给上次实际使用的模型，可能产生额外费用。上下文可包含系统与项目规则、运行环境、历史消息、推理、摘要、工具记录及附件。主请求结束四小时内，重启后也可能触发，切走会话不会取消已发送的有效请求。缓存命中无保证。DSH 可能读取、转换和上传附件，通过请求扩展附带日志及标识，也可能内部重试或故障切换。关闭上方开关可停止预测，已发出的请求仍可能计费。",
+		"默认开启。打开历史会话、重新启用、停止或失败后，即使没有发新消息也可能触发预测。DSH 会将模型可见的上下文和预测指令发送给上次实际使用的模型，可能产生额外费用。上下文可包含系统与项目规则、运行环境、历史消息、推理、摘要、工具记录及附件。主请求结束后 24 小时内，重启后也可能触发，切走会话不会取消已发送的有效请求。缓存命中无保证。DSH 可能读取、转换和上传附件，通过请求扩展附带日志及标识，也可能内部重试或故障切换。关闭上方开关可停止预测，已发出的请求仍可能计费。",
 };
 const en: Record<keyof typeof zh, string> = {
 	clear: "Clear prediction cache",
@@ -135,7 +135,7 @@ const en: Record<keyof typeof zh, string> = {
 		"Predictions paused because Quill is enabled. Disabling Quill triggers a new check.",
 	unknown: "Quill status is unknown. Avoid enabling both plugins together.",
 	privacy:
-		"Enabled by default. Opening history, re-enabling, stopping or a failed turn can trigger predictions without a new message. DSH sends model-visible context and prediction instructions to the last model used by the conversation. Extra charges may apply. Context may include system and project rules, environment, messages, reasoning, summaries, tool records and attachments. Within four hours, restarting may trigger predictions. Switching away does not cancel valid requests already sent. Cache hits are not guaranteed. DSH may read, convert and upload attachments, include logs and identifiers via request extensions, retry or fail over. Turn off the switch above to stop predictions. Requests already sent may still incur charges.",
+		"Enabled by default. Opening history, re-enabling, stopping or a failed turn can trigger predictions without a new message. DSH sends model-visible context and prediction instructions to the last model used by the conversation. Extra charges may apply. Context may include system and project rules, environment, messages, reasoning, summaries, tool records and attachments. Restarting within 24 hours of the last main request may trigger predictions. Switching away does not cancel valid requests already sent. Cache hits are not guaranteed. DSH may read, convert and upload attachments, include logs and identifiers via request extensions, retry or fail over. Turn off the switch above to stop predictions. Requests already sent may still incur charges.",
 };
 type Form = Pick<ConfigForm<Preferences>, "mutate"> & {
 	state: Pick<
