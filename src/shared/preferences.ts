@@ -1,5 +1,5 @@
 export type Route = { provider: string; model: string };
-export type Preferences = { enabled?: boolean; route?: Route | "session" };
+export type Preferences = { enabled?: boolean };
 export const rowKey = "dsh-composer-predictions#composer-predictions";
 export const legacyName = "dsh-composer-quill";
 export function validRoute(r: Route | undefined): r is Route {
@@ -10,15 +10,4 @@ export function validRoute(r: Route | undefined): r is Route {
 		!!r.model.trim()
 	);
 }
-export type Operation =
-	| { op: "set"; path: string[]; value: boolean | Route }
-	| { op: "unset"; path: string[] };
-export function selectRoute(route?: Route): Operation {
-	return route
-		? {
-				op: "set",
-				path: ["route"],
-				value: { provider: route.provider, model: route.model },
-			}
-		: { op: "unset", path: ["route"] };
-}
+export type Operation = { op: "set"; path: string[]; value: boolean };

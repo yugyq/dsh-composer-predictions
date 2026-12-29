@@ -1,5 +1,6 @@
 import { createTypertRemoteInfo } from "@deepseek-ai/dsh-typert-protocol/remote-info";
 import { z } from "zod";
+
 const request = z.strictObject({ sessionId: z.string().min(1) });
 const action = z.union([
 	z.strictObject({ eligible: z.boolean() }),
@@ -23,18 +24,37 @@ const availability = z.enum(["clear", "unknown", "conflict"]);
 export type Availability = z.infer<typeof availability>;
 const operation = z.enum(["inspect", "clear", "reset"]);
 const count = z.number().nonnegative();
-const overview = z.strictObject({
-	cycle: count,
+const counters = z.strictObject({
+	read: count,
+	write: count,
+	knownInput: count,
+	knownRead: count,
+	complete: count,
+	priced: count,
+	charges: z.array(
+		z.strictObject({
+			currency: z.string(),
+			nano: count,
+			source: z.enum(["native", "plugin", "api"]),
+		}),
+	),
+	input: count,
+	output: count,
+	measured: count,
 	tasks: count,
+});
+export const statistics = counters.extend({
+	groups: z.array(counters.extend({ provider: z.string(), model: z.string() })),
+	cycle: count,
 	valid: count,
 	shown: count,
 	accepted: count,
 	failed: count,
 	protocol: count,
 	elapsed: count,
-	input: count,
-	output: count,
-	measured: count,
+});
+const overview = statistics.extend({
+	migrationWarning: z.boolean(),
 	degraded: z.boolean(),
 	blocked: z.boolean(),
 });

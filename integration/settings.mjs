@@ -1,9 +1,11 @@
 // 纯界面夹具。目录只有静态标签，不启动宿主、适配器或模型。
+
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import { Context } from "@deepseek-ai/cordis";
 import * as gateway from "@deepseek-ai/dsh-api-gateway/client";
-import { pathToFileURL } from "node:url";
-import { createRequire } from "node:module";
-import assert from "node:assert/strict";
+
 const require = createRequire(import.meta.url);
 const { JSDOM } = require("jsdom");
 const dom = new JSDOM("<main></main>");
@@ -36,11 +38,6 @@ await import(
 		: "../dist/client.js"
 );
 const root = createRoot(document.querySelector("main"));
-const group = {
-	id: "p1",
-	name: "Provider",
-	models: [{ id: "a", name: "Model A" }],
-};
 const ctx = new Context();
 ctx.provide("typert", {
 	remotes: {
@@ -71,6 +68,15 @@ ctx.provide("connection", {
 						failed: 0,
 						protocol: 0,
 						measured: 0,
+						groups: [],
+						charges: [],
+						read: 0,
+						write: 0,
+						knownInput: 0,
+						knownRead: 0,
+						priced: 0,
+						complete: 0,
+						migrationWarning: false,
 						input: 0,
 						output: 0,
 						cycle: 0,
@@ -90,13 +96,6 @@ ctx.provide("connection", {
 	},
 });
 await ctx.plugin(gateway);
-await ctx.plugin({
-	apply(child) {
-		child.provide("remote:models", {
-			catalog: async () => ({ ok: true, value: { groups: [group] } }),
-		});
-	},
-});
 ctx.provide("sessions", {});
 const services = {
 	locale: {
@@ -140,39 +139,14 @@ async function render() {
 const body = () => document.body.textContent;
 const select = () => document.querySelector("select");
 const input = () => document.querySelector("input");
-async function choose(value) {
-	await act(async () => {
-		select().value = value;
-		select().dispatchEvent(new window.Event("change", { bubbles: true }));
-	});
-}
 await render();
 assert.ok(
 	body().includes(copy.zh.conflict) && body().includes(copy.zh.privacy),
 );
-assert.equal(select().value, "follow");
-// JSDOM 不绘制系统菜单，仅检查候选包中的配色和悬停规则。
-const rules = [...document.querySelector(".cp-prefs style").sheet.cssRules];
-const menu = rules.find(
-	(r) =>
-		r.selectorText?.includes("select option,") ||
-		r.selectorText?.endsWith("select option"),
-);
-for (const element of [select(), select().options[0]])
-	assert.ok(element.matches(menu.selectorText));
-assert.match(menu.style.color, /CanvasText/);
-assert.match(menu.style.getPropertyValue("background-color"), /Canvas/);
-for (const rule of rules) {
-	if (!rule.selectorText?.includes(":hover")) continue;
-	if (select().matches(rule.selectorText.replaceAll(":hover", ""))) {
-		assert.equal(rule.style.getPropertyValue("background-color"), "");
-		assert.equal(rule.style.getPropertyValue("background"), "");
-	}
-}
-assert.equal(input().checked, true);
+assert.equal(select(), null);
+assert.ok(body().includes(copy.zh.unknownCost));
 assert.equal(input().getAttribute("role"), "switch");
 assert.equal(input().getAttribute("aria-label"), copy.zh.title);
-assert.equal(select().getAttribute("aria-label"), copy.zh.model);
 assert.equal(document.querySelector("details").open, false);
 assert.ok(body().includes(copy.zh.cost));
 assert.deepEqual(
@@ -185,11 +159,6 @@ assert.deepEqual(
 	["2", "2", "2", "1"],
 );
 assert.ok(body().includes("400 ms"));
-await choose("0");
-assert.deepEqual(writes.pop(), {
-	revision: 7,
-	ops: [{ op: "set", path: ["route"], value: { provider: "p1", model: "a" } }],
-});
 status = "clear";
 language = "en";
 form = {
@@ -202,15 +171,8 @@ form = {
 };
 await render();
 assert.ok(
-	body().includes(copy.en.missing) &&
-		body().includes(copy.en.privacy) &&
-		!body().includes(copy.en.conflict),
+	body().includes(copy.en.privacy) && !body().includes(copy.en.conflict),
 );
-await choose("follow");
-assert.deepEqual(writes.pop(), {
-	revision: 8,
-	ops: [{ op: "unset", path: ["route"] }],
-});
 accept = false;
 await act(async () => input().click());
 assert.deepEqual(writes.pop(), {
@@ -248,7 +210,7 @@ await clickLabel(copy.en.confirm);
 assert.equal(commands.length, 3);
 form = { ...form, state: { ...form.state, writable: false } };
 await render();
-assert.ok(input().disabled && select().disabled);
+assert.ok(input().disabled && !select());
 assert.ok(
 	[...document.querySelectorAll(".cp-actions button")].every((b) => b.disabled),
 );
@@ -269,5 +231,5 @@ await act(async () => root.unmount());
 await ctx.fiber.dispose();
 window.close();
 console.log(
-	"PASS settings: zh/en, conflict, revision, route, missing, follow, failed write, read-only",
+	"PASS settings: zh/en, conflict, revision, no model catalog, coverage, failed write, read-only",
 );

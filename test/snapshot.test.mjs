@@ -1,7 +1,7 @@
-import test from "node:test";
 import assert from "node:assert/strict";
-import { snapshot, predict } from "../src/host/request.ts";
+import test from "node:test";
 import { prompt } from "../src/core/prompt.ts";
+import { predict, snapshot } from "../src/host/request.ts";
 
 const text = (text) => ({ type: "text", text });
 function fixture() {
@@ -58,7 +58,7 @@ test("T06/T08 保留派生消息身份、历史工具关系及角色，主会话
 	assert.notEqual(data.tools, header.tools);
 	assert.deepEqual(data.tools, header.tools);
 	route.model = "switched";
-	assert.deepEqual(data.route, { provider: "configured", model: "chat" });
+	assert.deepEqual(data.route, { provider: "prior", model: "before" });
 	assert.deepEqual(Object.keys(data).sort(), [
 		"messages",
 		"route",
@@ -66,17 +66,18 @@ test("T06/T08 保留派生消息身份、历史工具关系及角色，主会话
 		"tools",
 	]);
 });
-test("T08 独立选择锁定路由，不读取主模型偏好，异常配置不切换", () => {
-	const { a } = fixture();
-	a.model.current = () => assert.fail("unexpected route fallback");
-	const selected = { provider: "other", model: "chosen", apiKey: "not copied" };
-	const result = snapshot(a, new Set(["u"]), selected);
-	selected.model = "later";
-	assert.deepEqual(result.route, { provider: "other", model: "chosen" });
-	assert.equal(
-		snapshot(a, new Set(["u"]), { provider: " ", model: "m" }),
-		undefined,
-	);
+test("T08 忽略待生效选择，仅沿用上次实际配置和推理档位", () => {
+	const { a, header } = fixture();
+	a.model.current = () => assert.fail();
+	header.config.reasoningEffort = "max";
+	header.config.temperature = 0.5;
+	assert.deepEqual(snapshot(a, new Set(["u"])).route, {
+		provider: "prior",
+		model: "before",
+		reasoningEffort: "max",
+	});
+	header.config = undefined;
+	assert.equal(snapshot(a, new Set(["u"])), undefined);
 });
 test("T06 仅最新有效交互能满足门槛，工具、摘要、思考及预测指令不算", () => {
 	const { a } = fixture();

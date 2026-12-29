@@ -1,26 +1,16 @@
-import test from "node:test";
 import assert from "node:assert/strict";
-import { Config, preferences, legacyState } from "../src/host/preferences.ts";
-import { selectRoute, validRoute } from "../src/shared/preferences.ts";
+import test from "node:test";
 import { Room } from "../src/core/room.ts";
 import { Round } from "../src/core/round.ts";
+import { Config, legacyState, preferences } from "../src/host/preferences.ts";
+import { validRoute } from "../src/shared/preferences.ts";
 
-test("T14/T16 原生热配置默认开启，独立模型快照不携带其他字段", () => {
+test("T14/T16 原生热配置默认开启，忽略旧模型配置", () => {
 	assert.deepEqual(preferences(Config({})), { enabled: true });
 	const route = { provider: "p", model: "m" };
 	const opt = Config({ enabled: false, route });
-	assert.deepEqual(preferences(opt), { enabled: false, route });
+	assert.deepEqual(preferences(opt), { enabled: false });
 	assert.equal(validRoute({ ...route, provider: " " }), false);
-	assert.deepEqual(selectRoute({ ...route, extra: 1 }), {
-		op: "set",
-		path: ["route"],
-		value: route,
-	});
-	assert.deepEqual(selectRoute(), { op: "unset", path: ["route"] });
-	const current = preferences({ route });
-	route.model = "new";
-	assert.equal(current.route.model, "m");
-	assert.throws(() => Config({ route: { provider: "p" } }));
 });
 test("T22 精确匹配旧版，禁用和未知状态不误判", () => {
 	const entry = { options: { name: "dsh-composer-quill" }, disabled: false };

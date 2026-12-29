@@ -1,21 +1,19 @@
-import { settingsStyle } from "./settings-style.ts";
 import {
-	createElement as h,
-	useEffect,
-	useState,
-	useRef,
 	type ChangeEvent,
 	type ComponentType,
+	createElement as h,
+	useEffect,
+	useRef,
+	useState,
 } from "react";
-import {
-	rowKey,
-	selectRoute,
-	validRoute,
-	type Route,
-	type Preferences,
-	type Operation,
-} from "../shared/preferences.ts";
 import type { Availability, Command, Overview } from "../shared/contract.ts";
+import {
+	type Operation,
+	type Preferences,
+	rowKey,
+} from "../shared/preferences.ts";
+import { settingsStyle } from "./settings-style.ts";
+
 const zh = {
 	clear: "清除预测缓存",
 	reset: "重置使用统计",
@@ -38,24 +36,33 @@ const zh = {
 	accept: "采纳",
 	dismiss: "拒绝",
 	scope: "查看数据范围与隐私说明",
-	cost: "默认开启。预测会发送会话上下文，可能产生额外费用。选择其他模型可能将数据发送给另一供应商。",
+	cost: "默认开启，可能额外收费。切换模型后，在下一次主请求前仍可能使用原供应商。",
+	hit: "缓存命中率",
+	amount: "已知估算费用",
+	covered: "计价覆盖率",
+	details: "用量与费用明细",
+	unknownCost: "费用未知",
+	breakdown: "未缓存 / 读取 / 写入",
+	partial: "缓存分项不完整",
+	coverage: "用量覆盖率",
+	missingCost: "未计价",
+	missingUsage: "用量未知",
+	noRate: "有用量但未计价",
+	api: "按 API 公开价估算，非实际账单",
+	migration: "旧模型配置未能完全清除，已忽略。",
 	rate: "采纳率",
 	average: "平均耗时",
 	failures: "失败",
 	usage: "已知 Token（输入 / 输出）",
 	title: "自动预测下一条消息",
-	model: "预测模型",
-	follow: "跟随当前会话",
 	saving: "正在保存…",
 	failure: "设置未保存，请检查写入权限或重新打开设置。",
 	unavailable: "设置暂不可用。",
 	readOnly: "当前配置只读。",
-	missing: "当前模型不在目录中。插件不会自行切换模型。",
-	catalog: "模型目录暂不可用。",
 	conflict: "旧版续笔已启用，消息预测已暂停。停用旧版后自动重新检查。",
 	unknown: "无法确认旧版状态，请勿同时启用续笔与消息预测。",
 	privacy:
-		"默认开启。打开历史会话、重新启用、停止或失败后，即使没有发新消息也可能触发预测。DSH 会将模型可见的上下文和预测指令发送给所选模型，可能产生额外费用。上下文可包含系统与项目规则、运行环境、历史消息、推理、摘要、工具记录及附件。独立选择模型可能将这些数据交给另一供应商。DSH 可能读取、转换和上传附件，通过请求扩展附带日志及标识，也可能内部重试或故障切换。关闭上方开关可停止预测，已发出的请求仍可能计费。",
+		"默认开启。打开历史会话、重新启用、停止或失败后，即使没有发新消息也可能触发预测。DSH 会将模型可见的上下文和预测指令发送给上次实际使用的模型，可能产生额外费用。上下文可包含系统与项目规则、运行环境、历史消息、推理、摘要、工具记录及附件。主请求结束四小时内，重启或升级清理后也可能触发。缓存命中无保证。DSH 可能读取、转换和上传附件，通过请求扩展附带日志及标识，也可能内部重试或故障切换。关闭上方开关可停止预测，已发出的请求仍可能计费。",
 };
 const en: Record<keyof typeof zh, string> = {
 	clear: "Clear prediction cache",
@@ -81,26 +88,35 @@ const en: Record<keyof typeof zh, string> = {
 	accept: "Accept",
 	dismiss: "Dismiss",
 	scope: "Data sharing and privacy",
-	cost: "Enabled by default. Sending context for predictions may cost extra. Choosing a different model may share data with another provider.",
+	cost: "On by default. Extra charges may apply. Until the next main request, predictions may still use the previous provider.",
+	hit: "Cache hit rate",
+	amount: "Known estimate",
+	covered: "Pricing coverage",
+	details: "Usage and cost details",
+	unknownCost: "Cost unknown",
+	breakdown: "Uncached / read / write",
+	partial: "Incomplete cache data",
+	coverage: "Usage coverage",
+	missingCost: "Unpriced",
+	missingUsage: "Unknown usage",
+	noRate: "Usage without price",
+	api: "Public API estimate, not a bill",
+	migration:
+		"Previous model setting could not be fully removed and is ignored.",
 	rate: "Acceptance",
 	average: "Average latency",
 	failures: "Failures",
 	usage: "Known tokens (input / output)",
 	title: "Predict the next message",
-	model: "Prediction model",
-	follow: "Follow current conversation",
 	saving: "Saving…",
 	failure: "Settings were not saved. Check write access or reopen this page.",
 	unavailable: "Settings are unavailable.",
 	readOnly: "This configuration is read-only.",
-	missing:
-		"The selected model is absent from the catalog. The plugin will not switch automatically.",
-	catalog: "Model catalog unavailable.",
 	conflict:
 		"Predictions paused because Quill is enabled. Disabling Quill triggers a new check.",
 	unknown: "Quill status is unknown. Avoid enabling both plugins together.",
 	privacy:
-		"Enabled by default. Opening history, re-enabling, stopping or a failed turn can trigger predictions without a new message. DSH sends model-visible context and prediction instructions to the selected model. Extra charges may apply. Context may include system and project rules, environment, messages, reasoning, summaries, tool records and attachments. A separate model may send this data to another provider. DSH may read, convert and upload attachments, include logs and identifiers via request extensions, retry or fail over. Turn off the switch above to stop predictions. Requests already sent may still incur charges.",
+		"Enabled by default. Opening history, re-enabling, stopping or a failed turn can trigger predictions without a new message. DSH sends model-visible context and prediction instructions to the last model used by the conversation. Extra charges may apply. Context may include system and project rules, environment, messages, reasoning, summaries, tool records and attachments. Within four hours, restart or upgrade may trigger predictions. Cache hits are not guaranteed. DSH may read, convert and upload attachments, include logs and identifiers via request extensions, retry or fail over. Turn off the switch above to stop predictions. Requests already sent may still incur charges.",
 };
 type Form = {
 	state: {
@@ -110,11 +126,6 @@ type Form = {
 		writable: boolean;
 	};
 	mutate(ops: Operation[], revision: number): Promise<boolean>;
-};
-type Group = {
-	id: string;
-	name: string;
-	models: { id: string; name: string }[];
 };
 type Result<T> = Promise<{ ok: true; value: T } | { ok: false }>;
 type Page = { view: "summary" | "page"; form?: Form };
@@ -132,12 +143,116 @@ interface SettingsContext {
 			view: ComponentType<Page>,
 		): () => void;
 	};
-	get(
-		name: "remote:models",
-	): { catalog(): Result<{ groups: Group[] }> } | undefined;
 }
 const ns = "composerPredictions";
 const slot = "plugins.row.config";
+function usagePanel(o: Overview, t: T) {
+	type Meter = Omit<Overview["groups"][number], "provider" | "model">;
+	const pct = (a: number, b: number) =>
+		b ? ((100 * a) / b).toFixed(1) + "%" : "—";
+	function summary(c: Meter) {
+		const money = new Map<string, number>();
+		for (const q of c.charges)
+			money.set(q.currency, (money.get(q.currency) ?? 0) + q.nano);
+		const cost = [...money]
+			.map(
+				([code, n]) =>
+					code +
+					" " +
+					(n / 1e9).toLocaleString("en-US", { maximumFractionDigits: 9 }),
+			)
+			.join(" · ");
+		return h(
+			"div",
+			{ className: "cp-meter" },
+			h(
+				"span",
+				null,
+				t("usage"),
+				" ",
+				c.measured ? c.input + c.read + c.write + " / " + c.output : "—",
+			),
+			h("span", null, t("hit"), " ", pct(c.knownRead, c.knownInput)),
+			h(
+				"span",
+				null,
+				t("amount"),
+				" ",
+				cost || (c.tasks ? t("unknownCost") : "—"),
+			),
+			h("span", null, t("covered"), " ", pct(c.priced, c.tasks)),
+			c.complete < c.measured && h("span", null, t("partial")),
+		);
+	}
+	function details(c: Meter) {
+		return h(
+			"div",
+			{ className: "cp-meter" },
+			h(
+				"span",
+				null,
+				t("breakdown"),
+				" ",
+				c.measured
+					? [
+							c.input,
+							...[c.read, c.write].map((n) =>
+								n || c.complete === c.measured ? n : "—",
+							),
+						].join(" / ")
+					: "—",
+			),
+			h("span", null, t("coverage"), " ", pct(c.measured, c.tasks)),
+			h(
+				"span",
+				null,
+				t("missingCost"),
+				" ",
+				c.tasks - c.priced,
+				" (",
+				t("missingUsage"),
+				" ",
+				c.tasks - c.measured,
+				", ",
+				t("noRate"),
+				" ",
+				c.measured - c.priced,
+				")",
+			),
+			...c.charges.map((q) =>
+				h(
+					"span",
+					{ key: q.source + q.currency },
+					q.source === "api" ? t("api") : q.source,
+				),
+			),
+		);
+	}
+	return h(
+		"div",
+		null,
+		summary(o),
+		h(
+			"details",
+			null,
+			h("summary", null, t("details")),
+			details(o),
+			...o.groups.map((g) =>
+				h(
+					"div",
+					{
+						className: "cp-detail",
+						key: JSON.stringify([g.provider, g.model]),
+					},
+					h("b", null, g.provider + " / " + g.model),
+					h("span", null, " · ", t("tasks"), " ", g.tasks),
+					summary(g),
+					details(g),
+				),
+			),
+		),
+	);
+}
 export function registerSettings(
 	ctx: SettingsContext,
 	mounted: Promise<
@@ -155,7 +270,6 @@ export function registerSettings(
 		const [busy, setBusy] = useState(false);
 		const [failed, setFailed] = useState(false);
 		const [status, setStatus] = useState<Availability>();
-		const [groups, setGroups] = useState<Group[] | null>();
 		const current = form?.state;
 		const [overview, setOverview] = useState<Overview>();
 		const [pending, setPending] = useState<"clear" | "reset">();
@@ -210,38 +324,8 @@ export function registerSettings(
 				window.removeEventListener("focus", update);
 			};
 		}, [view, current?.revision]);
-		useEffect(() => {
-			if (view !== "page" || current?.status !== "ready") return;
-			let active = true;
-			void (async () => {
-				try {
-					const r = await ctx.get("remote:models")?.catalog();
-					if (active) setGroups(r?.ok ? r.value.groups : null);
-				} catch {
-					if (active) setGroups(null);
-				}
-			})();
-			return () => {
-				active = false;
-			};
-		}, [view, current?.status]);
 		if (view === "summary") return t("title");
 		const state = current?.value;
-		const selected = state?.route === "session" ? undefined : state?.route;
-		const items = (groups ?? [])
-			.flatMap((g) =>
-				g.models.map((m) => ({
-					provider: g.id,
-					model: m.id,
-					label: `${g.name} / ${m.name}`,
-				})),
-			)
-			.filter(validRoute);
-		const index = selected
-			? items.findIndex(
-					(r) => r.model === selected.model && r.provider === selected.provider,
-				)
-			: -1;
 		const disabled =
 			busy ||
 			current?.status !== "ready" ||
@@ -261,7 +345,6 @@ export function registerSettings(
 		}
 		const notice = (message: string) =>
 			h("div", { role: "status", className: "cp-notice" }, message);
-		const choose = (route?: Route) => void save(selectRoute(route));
 		const stat = (
 			label: keyof typeof zh,
 			value: number | string,
@@ -312,35 +395,6 @@ export function registerSettings(
 							}),
 						),
 						h(
-							"label",
-							{ className: "cp-row cp-model" },
-							h("b", null, t("model")),
-							h(
-								"select",
-								{
-									"aria-label": t("model"),
-									disabled: disabled || groups === undefined,
-									value: selected ? String(index) : "follow",
-									onChange: (e: ChangeEvent<HTMLSelectElement>) => {
-										const v = e.target.value;
-										if (v === "follow") choose();
-										else if (items[Number(v)]) choose(items[Number(v)]);
-									},
-								},
-								h("option", { value: "follow" }, t("follow")),
-								selected &&
-									index === -1 &&
-									h(
-										"option",
-										{ value: "-1", disabled: true },
-										`${selected.provider} / ${selected.model}`,
-									),
-								...items.map((item, i) =>
-									h("option", { key: i, value: String(i) }, item.label),
-								),
-							),
-						),
-						h(
 							"div",
 							{ className: "cp-row" },
 							h(
@@ -356,8 +410,7 @@ export function registerSettings(
 						),
 					),
 			current && !current.writable && notice(t("readOnly")),
-			groups === null && notice(t("catalog")),
-			groups && selected && index === -1 && notice(t("missing")),
+			overview?.migrationWarning && notice(t("migration")),
 			busy && notice(t("saving")),
 			failed && notice(t("failure")),
 			h(
@@ -422,16 +475,8 @@ export function registerSettings(
 						"div",
 						{ className: "cp-foot" },
 						h("span", null, t("failures"), " ", overview.failed),
-						h(
-							"span",
-							null,
-							t("usage"),
-							" ",
-							overview.measured ? overview.input : "—",
-							" / ",
-							overview.measured ? overview.output : "—",
-						),
 					),
+					usagePanel(overview, t),
 				),
 			overview &&
 				h(

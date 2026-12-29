@@ -1,7 +1,8 @@
 // 只测试状态机、合成事件和存储边界。没有模型适配器或网络。
+
+import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LlmError } from "@deepseek-ai/dsh-llm";
-import assert from "node:assert/strict";
 import { Demand, failureOf, totals } from "../src/core/demand.ts";
 import { basis, idle } from "../src/host/context.ts";
 import { latestSupported } from "../src/host/request.ts";
@@ -98,8 +99,9 @@ test("T19 冷却按独立供应商配置取最晚截止，配置异常仅阻止�
 	done(d, failureOf({ code: "AUTH" }));
 	assert.equal(can(d, route, 100000), false);
 	assert.ok(can(d, other, 100000));
-	d.blocked.clear();
-	assert.ok(can(d, route, 100000));
+
+	assert.equal(can(d, route, 100000), false);
+	assert.ok(d.canStart("A", "new", route, 100000));
 	assert.equal(failureOf({ code: "CONTEXT_WINDOW_EXCEEDED" }).kind, "capacity");
 });
 function storage() {
@@ -137,7 +139,7 @@ test("T04/T19 普通失败截止跨重启，限流和配置异常只在内存，
 	done(a, { kind: "temporary" });
 	a.clear();
 	a.limits.set("one", 1e9);
-	a.blocked.add("x");
+
 	await a.save();
 	await a.close();
 	const b = await disk.open();
@@ -145,7 +147,7 @@ test("T04/T19 普通失败截止跨重启，限流和配置异常只在内存，
 	assert.equal(can(b, route, 60999), false);
 	assert.ok(can(b, route, 61000));
 	assert.ok(can(b, other));
-	assert.equal(b.limits.size + b.blocked.size, 0);
+	assert.equal(b.limits.size, 0);
 });
 test("T04/T17 关闭期间保留缓存，重启保留展示位，清除失败可重试，中断任务可按需重建", async () => {
 	const disk = storage(),
@@ -278,7 +280,7 @@ test("T04/T15 单条坏记录不影响其他会话、拒绝或统计", async () 
 	];
 	let saved;
 	const state = fixtureState({
-		loadAll: async () => ({ global: { records, stats } }),
+		loadAll: async () => ({ global: { format: 2, records, stats } }),
 		setGlobal: async (x) => {
 			saved = x;
 		},
@@ -328,6 +330,7 @@ test("T03/T04 加载期间会话内容变化，过期缓存不能随读取结果
 	state.forget("A");
 	gate.resolve({
 		global: {
+			format: 2,
 			stats: totals(),
 			records: [
 				["A", { key: "old", kind: "empty" }],

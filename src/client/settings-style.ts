@@ -27,20 +27,14 @@ export const settingsStyle = `
 .cp-prefs .cp-toggle input::before {content:""; display:block; position:absolute; left:2px; top:2px; width:15px; height:15px; border-radius:50%; background:white; box-shadow:0 1px 3px #0003;}
 .cp-prefs .cp-toggle input:checked {background:var(--cp-accent);}
 .cp-prefs .cp-toggle input:checked::before {transform:translateX(15px);}
-.cp-prefs select, .cp-prefs button {
+.cp-prefs .cp-meter {display:flex;flex-wrap:wrap;gap:6px 20px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;margin-block:8px}
+.cp-prefs .cp-detail {border-top:1px solid var(--cp-line);padding-block:10px;overflow-wrap:anywhere}
+.cp-prefs button {
   font:inherit; color:inherit; cursor:pointer; border:1px solid var(--cp-line);
   border-radius:var(--dsw-radius-sm,7px); padding:6px 10px; background:transparent; min-height:34px;
 }
-/* 原生弹出菜单可能沿用选择框的背景。悬停时保持不透明底色。 */
-.cp-prefs select {width:55%; text-overflow:ellipsis;}
-.cp-prefs select, .cp-prefs select option {
-  background-color:var(--dsw-alias-bg-base,Canvas);
-  color:var(--dsw-alias-label-primary,CanvasText);
-}
-.cp-prefs select option:disabled {color:GrayText;}
-.cp-prefs select:enabled:hover {border-color:var(--cp-muted);}
 .cp-prefs button:enabled:hover, .cp-prefs summary:hover {background-color:var(--dsw-alias-interactive-bg-hover,var(--cp-fill));}
-.cp-prefs :is(button,select,input):disabled {cursor:not-allowed; opacity:.55;}
+.cp-prefs :is(button,input):disabled {cursor:not-allowed; opacity:.55;}
 .cp-prefs :focus-visible { outline:2px solid var(--dsw-focus-ring-color,var(--cp-accent)); outline-offset:3px; }
 .cp-prefs .cp-keys,.cp-prefs .cp-actions {display:flex; flex-wrap:wrap; gap:8px; align-items:center;}
 .cp-prefs .cp-keys {font-size:12px; color:var(--cp-muted); gap:6px;}
@@ -61,8 +55,6 @@ export const settingsStyle = `
 .cp-prefs .cp-actions p {flex-basis:100%; margin:0;}
 .cp-prefs .cp-confirm {color:var(--dsw-alias-state-error,#d04343); font-weight:600;}
 @container cp-panel (max-width: 410px) {
-  .cp-prefs .cp-model {flex-direction:column;align-items:stretch;gap:6px;}
-  .cp-prefs select {width:100%;}
   .cp-prefs .cp-counts {grid-template-columns:repeat(2,minmax(0,1fr));}
   .cp-prefs .cp-box {padding:0 12px;}
 }

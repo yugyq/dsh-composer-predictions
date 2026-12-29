@@ -1,3 +1,7 @@
+import { ledger, record, type Usage } from "./usage.ts";
+
+export type { Usage } from "./usage.ts";
+
 import type { Route } from "../shared/preferences.ts";
 export type Failure =
 	"temporary" | "protocol" | "limit" | "capacity" | "config";
@@ -15,10 +19,10 @@ export type RecordState = { key: string } & (
 			accepted: boolean;
 			cycle: number;
 	  }
-	| { kind: "protocol" | "capacity"; route: string }
+	| { kind: "protocol" | "capacity" | "config"; route: string }
 	| { kind: "temporary"; route: string; until: number }
 );
-export type Usage = { inputTokens: number; outputTokens: number };
+
 export function routeKey(route: Route) {
 	return JSON.stringify([route.provider, route.model]);
 }
@@ -28,7 +32,11 @@ export function allowed(
 	now: number,
 ) {
 	if (!record || record.kind === "running") return true; // 遗留执行标记。当前进程的在途任务由 Room 互斥。
-	if (record.kind === "protocol" || record.kind === "capacity")
+	if (
+		record.kind === "protocol" ||
+		record.kind === "capacity" ||
+		record.kind === "config"
+	)
 		return record.route !== routeKey(route);
 	if (record.kind === "temporary")
 		return record.route !== routeKey(route) || now >= record.until;
@@ -75,16 +83,13 @@ export function failureOf(error: unknown): Outcome {
 export function totals(cycle = 0) {
 	return {
 		cycle,
-		tasks: 0,
+		...ledger(),
 		valid: 0,
 		shown: 0,
 		accepted: 0,
 		failed: 0,
 		protocol: 0,
 		elapsed: 0,
-		input: 0,
-		output: 0,
-		measured: 0,
 	};
 }
 export type Totals = ReturnType<typeof totals>;
@@ -96,12 +101,11 @@ export class Demand {
 	>();
 	records = new Map<string, RecordState>();
 	limits = new Map<string, number>();
-	blocked = new Set<string>();
+
 	stats = totals();
 	canStart(session: string, key: string, route: Route, now = Date.now()) {
 		const rec = this.records.get(session);
 		return (
-			!this.blocked.has(routeKey(route)) &&
 			(this.limits.get(route.provider) ?? 0) <= now &&
 			allowed(rec?.key === key ? rec : undefined, route, now)
 		);
@@ -118,11 +122,7 @@ export class Demand {
 		now = Date.now(),
 	) {
 		const stats = cycle === this.stats.cycle ? this.stats : undefined;
-		if (stats && usage) {
-			stats.measured++;
-			stats.input += usage.inputTokens;
-			stats.output += usage.outputTokens;
-		}
+		if (stats && usage) record(stats, route, usage, now);
 		const target = routeKey(route);
 		if (
 			stats &&
@@ -174,8 +174,7 @@ export class Demand {
 				this.records.delete(session);
 				break;
 			case "config":
-				this.blocked.add(target);
-				this.records.delete(session);
+				this.records.set(session, { key, kind: "config", route: target });
 				break;
 			case "skip":
 				this.records.delete(session);
