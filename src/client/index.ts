@@ -17,26 +17,27 @@ import {
 	type Action,
 } from "../shared/contract.ts";
 
+import type {
+	InputPlaceholderOwnerProps,
+	InputActions,
+	InputState,
+} from "@deepseek-ai/dsh-client-ui-conversation/client";
+import type { KindOptions } from "@deepseek-ai/dsh-client-ui-slots/client";
 type Stream = RemoteStreamHandle<Frame, Action>;
-type Span = { draftRev: number; start: number; end: number };
-interface Input extends Request {
-	inputActions: {
-		captureInsertion(): Span;
-		insertText(text: string, span: Span): boolean;
-	};
-	useInput<T>(
-		select: (v: {
-			phase: string;
-			draft: string;
-			draftRev: number;
-			attachmentIds: unknown[];
-			occurrences: unknown[];
-		}) => T,
-	): T;
-}
+type Input = InputPlaceholderOwnerProps & {
+	inputActions: Pick<InputActions, "captureInsertion" | "insertText">;
+	useInput<T>(select: (v: InputState) => T): T;
+};
+type SlotEntry =
+	| ({ name: typeof placeholder } & KindOptions<
+			typeof placeholder,
+			never,
+			true
+	  >)
+	| ({ name: typeof overlay } & KindOptions<typeof overlay, never>);
 interface Client {
 	remote: ClientRemote;
-	get(name: "remote:composerPredictions"):
+	get(name: "remote:composerQuillNext"):
 		| {
 				watch(req: Request, signal: AbortSignal): Stream;
 				manage(
@@ -50,15 +51,7 @@ interface Client {
 		| undefined;
 	slots: {
 		inject(name: string, init: () => () => void): void;
-		register<P>(
-			config: {
-				id?: string;
-				name: string;
-				order: number;
-				select?: (o: Request) => true | null;
-			},
-			component: ComponentType<P>,
-		): () => void;
+		register<P>(config: SlotEntry, component: ComponentType<P>): () => void;
 	};
 }
 export const inject = ["slots", "sessions", "remote", "locale"];
@@ -69,7 +62,7 @@ export function apply(ctx: Client & SettingsHost) {
 	// 当前插件自建的命名空间在挂载完成后才存在，不能作为自身启动依赖。
 	const mounted = ctx.remote
 		.$mount(remoteInfo)
-		.then(() => ctx.get("remote:composerPredictions"))
+		.then(() => ctx.get("remote:composerQuillNext"))
 		.catch(() => undefined);
 	registerSettings(ctx, mounted);
 	// $mount 通过调用方 Context 的 effect 自动释放。
@@ -136,8 +129,10 @@ export function apply(ctx: Client & SettingsHost) {
 					stream.current = null;
 					setFrame(null);
 				};
+				// 正常收到过状态后意外结束，每次挂载仅允许一次原生恢复。权限错误不会进入 ended。
+				let recovered = false;
 				const connection = ctx.remote.$stream<Frame>({
-					name: "composerPredictions",
+					name: "composerQuillNext",
 					open(signal) {
 						const handle = service.watch({ sessionId }, signal);
 						stream.current = handle;
@@ -152,7 +147,12 @@ export function apply(ctx: Client & SettingsHost) {
 						return handle;
 					},
 					carrierFailed: clear,
-					ended: () => new Error("Prediction stream closed"),
+					ended: (accepted) => {
+						const error = new Error("Prediction stream closed");
+						if (!active || !accepted || recovered) return error;
+						recovered = true;
+						return Object.assign(error, { code: "gateway/carrier-lost" });
+					},
 				});
 				dispose = () => {
 					void connection.dispose().catch(() => {});
@@ -213,7 +213,7 @@ export function apply(ctx: Client & SettingsHost) {
 			const unregister = ctx.slots.register(
 				{
 					name: placeholder,
-					order: -100,
+					priority: -100,
 					select: (o) => (o.sessionId === sessionId ? true : null),
 				},
 				() => h("span", { "data-prediction": id }, text),
@@ -314,7 +314,7 @@ export function apply(ctx: Client & SettingsHost) {
 	}
 	ctx.slots.inject(overlay, () =>
 		ctx.slots.register(
-			{ name: overlay, id: "composer-predictions", order: 90 },
+			{ name: overlay, id: "composer-quill-next", order: 90 },
 			Anchor,
 		),
 	);

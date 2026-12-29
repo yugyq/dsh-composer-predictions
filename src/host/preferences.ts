@@ -17,41 +17,6 @@ function read<T>(v: Live<T>): T {
 export function preferences(options: Options) {
 	return { enabled: read(options.enabled) ?? true };
 }
-export async function cleanRoute(ctx: Context) {
-	try {
-		const entry = (
-			ctx.fiber as unknown as {
-				entry?: { options: { config?: Record<string, unknown> } };
-			}
-		)?.entry;
-		const raw = entry?.options.config;
-		if (!entry) return false;
-		if (!raw || !Object.hasOwn(raw, "route")) return true;
-		const editor = (
-			ctx as unknown as {
-				get(name: string):
-					| {
-							edit(
-								e: unknown,
-								change: (
-									current: Record<string, unknown>,
-								) => Record<string, unknown>,
-							): Promise<unknown>;
-					  }
-					| undefined;
-			}
-		).get("configEditor");
-		if (!editor) return false;
-		await editor.edit(entry, (current) => {
-			const next = { ...current };
-			delete next.route;
-			return next;
-		});
-		return !Object.hasOwn(entry.options.config ?? {}, "route");
-	} catch {
-		return false;
-	}
-}
 type Entry = { options: { name: string }; disabled: boolean };
 export function legacyState(entries: Iterable<Entry> | undefined) {
 	if (!entries) return "unknown";

@@ -48,7 +48,8 @@ export function failureOf(error: unknown): Outcome {
 		failure?: { code?: string; providerRetryAfterMs?: number; status?: number };
 	};
 	const code = e?.failure?.code ?? e?.code;
-	if (code === "CONTEXT_WINDOW_EXCEEDED") return { kind: "capacity" };
+	if (code === "CONTEXT_WINDOW_EXCEEDED" || code === "UNSUPPORTED_CONTENT")
+		return { kind: "capacity" };
 	if (
 		code &&
 		[
@@ -58,6 +59,7 @@ export function failureOf(error: unknown): Outcome {
 			"ACCOUNT_QUOTA",
 			"INVALID_CREDENTIAL",
 			"INVALID_CONFIG",
+			"UNSUPPORTED_OPTION",
 			"NO_CREDENTIAL_STORE",
 			"MODEL_UNSUPPORTED",
 			"UNKNOWN_MODEL",

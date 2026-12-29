@@ -49,6 +49,8 @@ const slots = {
 	register(o, component) {
 		if (o.name === "conversation.input.overlay") Anchor = component;
 		if (o.name !== "conversation.input.placeholder") return () => {};
+		assert.equal(o.priority, -100);
+		assert.ok(!("order" in o));
 		assert.equal(o.select({ sessionId: "different" }), null);
 		assert.equal(o.select({ sessionId }), true);
 		const el = component(),
@@ -70,7 +72,7 @@ const service = {
 		signal.addEventListener(
 			"abort",
 			() => {
-				void writer.close();
+				void writer.close().catch(() => {});
 			},
 			{ once: true },
 		);
@@ -86,7 +88,7 @@ client.apply({
 	slots,
 	locale: { bind: () => (key) => key, register: () => () => {} },
 	effect: (fn) => fn(),
-	get: (key) => (key === "remote:composerPredictions" ? service : undefined),
+	get: (key) => (key === "remote:composerQuillNext" ? service : undefined),
 	remote: {
 		$mount: async () => () => {},
 		$stream(opts) {
@@ -252,6 +254,25 @@ try {
 	assert.deepEqual(insertions, ["fresh", "Tab sample"]);
 	assert.ok(sent.some((a) => a.shown === "id1"));
 	assert.ok(sent.some((a) => a.accepted === "id4"));
+	// 正常结束限一次，重建后恢复当前状态，不保留旧的可采纳内容。
+	const previous = channel;
+	await act(async () => {
+		await previous.writer.close();
+		await tick();
+	});
+	assert.ok(previous.signal.aborted);
+	assert.notEqual(channel, previous);
+	visible("");
+	await frame("id5", "restored");
+	visible("restored");
+	const last = channel;
+	await act(async () => {
+		await last.writer.close();
+		await tick();
+	});
+	assert.equal(channel, last);
+	visible("");
+	assert.equal(press("Tab"), false);
 	for (const action of sent)
 		assert.ok(
 			Object.keys(action).length === 1 &&

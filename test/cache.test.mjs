@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { basis, recent } from "../src/host/context.ts";
 import { acceptsEffort, modelOf } from "../src/host/request.ts";
-import { cleanRoute, officialRoute } from "../src/host/preferences.ts";
+import { officialRoute } from "../src/host/preferences.ts";
 import { LocalState } from "../src/host/storage.ts";
 import { quote, ledger, startUsage, record } from "../src/core/usage.ts";
 const route = { provider: "deepseek-account", model: "deepseek-flash" };
@@ -159,7 +159,7 @@ test("T16 官方适配器端点覆盖和不可确认路由均不套价", () => {
 	options.config.baseURL = "https://example.invalid";
 	assert.ok(!officialRoute(ctx, route.provider));
 });
-test("T04/T16 一次性迁移，失败后重试，未知格式只读", async () => {
+test("T04/T16 隔离旧格式，失败后重试，未知格式只读", async () => {
 	let data = {
 		records: [["old", { key: "k", kind: "rejected" }]],
 		stats: {
@@ -199,12 +199,20 @@ test("T04/T16 一次性迁移，失败后重试，未知格式只读", async () 
 	const state = await open();
 	assert.equal(state.degraded, true);
 	assert.equal(state.records.size, 0);
-	fail = false;
 	await state.save();
+	assert.equal(writes, 0);
+	assert.equal(data.stats.tasks, 5);
+	data = undefined;
+	const fresh = await open();
+	await fresh.save();
+	assert.equal(fresh.degraded, true);
+	assert.equal(writes, 0);
+	fail = false;
+	await fresh.save();
 	assert.equal(data.format, 2);
 	assert.equal(data.stats.tasks, 0);
-	state.records.set("new", { key: "n", kind: "empty" });
-	await state.save();
+	fresh.records.set("new", { key: "n", kind: "empty" });
+	await fresh.save();
 	assert.ok((await open()).records.has("new"));
 	assert.equal(writes, 2);
 	data.format = 3;
@@ -213,26 +221,6 @@ test("T04/T16 一次性迁移，失败后重试，未知格式只读", async () 
 	await future.save();
 	assert.equal(writes, 2);
 });
-test("T14 仅删除本插件显式 route，保留关闭偏好和其他配置", async () => {
-	const entry = { options: { config: { enabled: false, route, other: 1 } } };
-	let edits = 0;
-	const ctx = {
-		fiber: { entry },
-		get: () => ({
-			edit: async (e, f) => {
-				edits++;
-				e.options.config = f(e.options.config);
-			},
-		}),
-	};
-	assert.ok(await cleanRoute(ctx));
-	assert.ok(await cleanRoute(ctx));
-	assert.deepEqual(entry.options.config, { enabled: false, other: 1 });
-	assert.equal(edits, 1);
-	entry.options.config.route = route;
-	assert.equal(await cleanRoute({ ...ctx, get: () => undefined }), false);
-});
-
 test("T08 非推理模型不指定档位，不猜测缺失默认值或降档", () => {
 	const reasoning = { efforts: [{ id: "off" }, { id: "max" }] };
 	assert.equal(acceptsEffort(undefined), true);

@@ -55,7 +55,7 @@ ctx.provide("connection", {
 			throw Error("no transport");
 		},
 		async call(_, endpoint, args) {
-			if (endpoint === "composerPredictions/manage") {
+			if (endpoint === "composerQuillNext/manage") {
 				commands.push(args);
 				return {
 					ok: true,
@@ -76,7 +76,6 @@ ctx.provide("connection", {
 						knownRead: 0,
 						priced: 0,
 						complete: 0,
-						migrationWarning: false,
 						input: 0,
 						output: 0,
 						cycle: 0,
@@ -85,7 +84,7 @@ ctx.provide("connection", {
 					},
 				};
 			}
-			assert.equal(endpoint, "composerPredictions/availability");
+			assert.equal(endpoint, "composerQuillNext/availability");
 			if (delayed) {
 				const p = delayed;
 				delayed = undefined;
@@ -109,7 +108,7 @@ const services = {
 		inject: (_, fn) => fn(),
 		register(opts, view) {
 			if (opts.name === "plugins.row.config") {
-				assert.equal(opts.key, "dsh-composer-predictions#composer-predictions");
+				assert.equal(opts.key, "dsh-composer-quill-next#composer-quill-next");
 				Settings = view;
 			}
 			return () => {};

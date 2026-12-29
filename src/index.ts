@@ -9,7 +9,6 @@ import { PredictionService } from "./host/channel.ts";
 import { type Basis, basis, idle, recent } from "./host/context.ts";
 import {
 	checkLegacy,
-	cleanRoute,
 	type Options,
 	officialRoute,
 	preferences,
@@ -43,7 +42,6 @@ class Watch extends Room {
 export function apply(ctx: Context, config: Options = {}) {
 	const rooms = new Map<string, Watch>();
 	const state = new LocalState(ctx);
-	const cleaned = state.loaded.then(() => (disposed ? false : cleanRoute(ctx)));
 	const paused = new WeakMap<Agent, Set<unknown>>();
 	let active = true,
 		disposed = false,
@@ -121,7 +119,6 @@ export function apply(ctx: Context, config: Options = {}) {
 		return {
 			...state.stats,
 			degraded: state.degraded,
-			migrationWarning: !(await cleaned),
 			blocked: [...state.records.values()].some((rec) => rec.kind === "config"),
 		};
 	});
@@ -136,7 +133,7 @@ export function apply(ctx: Context, config: Options = {}) {
 			!disposed && active && rooms.get(id) === r && r.revision === rev;
 		// 等待同一批事件及网关的草稿通知落定，不能在事件回调中阻塞宿主。
 		void (async () => {
-			await cleaned;
+			await state.loaded;
 			await new Promise<void>((resolve) => setImmediate(resolve));
 			if (!current() || !r.eligible) return;
 			const a = ctx.agents.get(id as Session["id"]);
@@ -158,7 +155,13 @@ export function apply(ctx: Context, config: Options = {}) {
 			r.pending = undefined;
 			if (!info) return;
 			const rec = state.records.get(id);
-			if (rec && rec.key !== info.key) {
+			// 配置错误绑定主请求，单独新增用户消息或中止一轮不解除阻断。
+			if (
+				rec?.kind === "config" &&
+				(!info.anchor || rec.key === info.anchor.id)
+			)
+				return;
+			if (rec && (rec.kind === "config" || rec.key !== info.key)) {
 				state.records.delete(id);
 				void state.save();
 			}
@@ -233,7 +236,7 @@ export function apply(ctx: Context, config: Options = {}) {
 			settle();
 			state.finish(
 				id,
-				info.key,
+				out.kind === "config" && info.anchor ? info.anchor.id : info.key,
 				task.id,
 				route,
 				out,
@@ -380,7 +383,7 @@ export function apply(ctx: Context, config: Options = {}) {
 				case "tool/call":
 				case "tool/result":
 					r?.invalidate();
-					state.forget(s.id);
+					if (state.records.get(s.id)?.kind !== "config") state.forget(s.id);
 					if (r && e.type !== "turn/start") check(s.id, r);
 					return;
 				case "agent/inbox/spliced":

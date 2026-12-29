@@ -89,7 +89,7 @@ web.provide("connection", {
 		},
 		async *open(path, name, payload, signal, uplink) {
 			assert.equal(path, "/api");
-			assert.equal(name, "composerPredictions/watch");
+			assert.equal(name, "composerQuillNext/watch");
 			const source = async function* () {
 				for await (const item of uplink) {
 					seen.push(item);
@@ -117,7 +117,7 @@ await web.plugin({
 });
 try {
 	await client.remote.$mount(remoteInfo);
-	const service = client.get("remote:composerPredictions");
+	const service = client.get("remote:composerQuillNext");
 	assert.deepEqual(await service.availability(), { ok: true, value: "clear" });
 	const watch = (id) =>
 		service.watch({ sessionId: id }, new AbortController().signal);

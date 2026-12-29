@@ -52,22 +52,6 @@ const saved = z.strictObject({
 	records: z.array(z.unknown()),
 	stats: statistics,
 });
-const previous = z.strictObject({
-	records: z.array(entry),
-	stats: z.strictObject({
-		cycle: n,
-		tasks: n,
-		valid: n,
-		shown: n,
-		accepted: n,
-		failed: n,
-		protocol: n,
-		elapsed: n,
-		input: n,
-		output: n,
-		measured: n,
-	}),
-});
 export class LocalState extends Demand {
 	private unit: Unit | undefined;
 	private writable = false;
@@ -90,7 +74,7 @@ export class LocalState extends Demand {
 			ctx as unknown as { get(name: string): Storage | undefined }
 		).get("storage");
 		const unit = await storage?.backend.get("json").kv?.open({
-			name: "composer_predictions",
+			name: "composer_quill_next",
 			version: 1,
 			tables: [],
 			hasGlobal: true,
@@ -102,8 +86,7 @@ export class LocalState extends Demand {
 		this.unit = unit;
 		const data = (await unit.loadAll()).global;
 		// 只有空库或已识别的快照才允许写入，避免一次读错误覆盖原文件。
-		const migrate = data != null && previous.safeParse(data).success;
-		if (data != null && !migrate) {
+		if (data != null) {
 			const result = saved.parse(data);
 			for (const raw of result.records) {
 				const parsed = entry.safeParse(raw);
@@ -112,7 +95,6 @@ export class LocalState extends Demand {
 			this.stats = result.stats;
 		}
 		this.writable = true;
-		if (migrate) await this.save();
 	}
 	forget(id: string) {
 		if (this.loading) {

@@ -10,7 +10,7 @@ export class PredictionService extends TypertRemoteService {
 		private inspect: () => import("../shared/contract.ts").Availability,
 		private operate: (op: Command) => Promise<Overview>,
 	) {
-		super(ctx, "composerPredictions");
+		super(ctx, "composerQuillNext");
 	}
 	@Remote({
 		mode: "stream",

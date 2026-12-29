@@ -54,7 +54,6 @@ export const statistics = counters.extend({
 	elapsed: count,
 });
 const overview = statistics.extend({
-	migrationWarning: z.boolean(),
 	degraded: z.boolean(),
 	blocked: z.boolean(),
 });
@@ -64,10 +63,10 @@ const command = codec("Command", operation);
 const param = codec("Request", request);
 export const remoteInfo = createTypertRemoteInfo(
 	{
-		package: "dsh-composer-predictions",
+		package: "dsh-composer-quill-next",
 		methods: {
-			"composerPredictions/watch": {
-				service: "composerPredictions",
+			"composerQuillNext/watch": {
+				service: "composerQuillNext",
 				mode: "stream",
 				invocation: { kind: "direct" },
 				parameters: [
@@ -77,8 +76,8 @@ export const remoteInfo = createTypertRemoteInfo(
 				cancellation: { parameter: "signal" },
 				result: codec("Frame", frame),
 			},
-			"composerPredictions/manage": {
-				service: "composerPredictions",
+			"composerQuillNext/manage": {
+				service: "composerQuillNext",
 				invocation: { kind: "direct" },
 				parameters: [
 					{
@@ -90,8 +89,8 @@ export const remoteInfo = createTypertRemoteInfo(
 				],
 				result: codec("Overview", overview),
 			},
-			"composerPredictions/availability": {
-				service: "composerPredictions",
+			"composerQuillNext/availability": {
+				service: "composerQuillNext",
 				invocation: { kind: "direct" },
 				parameters: [],
 				result: codec("Availability", availability),
