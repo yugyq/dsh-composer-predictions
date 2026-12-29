@@ -4,18 +4,18 @@ import {
 	createElement as h,
 	useEffect,
 	useRef,
+	useSyncExternalStore,
+	useCallback,
 	useState,
 } from "react";
 import type { Availability, Command, Overview } from "../shared/contract.ts";
 import {
 	type Operation,
 	type Preferences,
-	rowKey,
+	bundleKey,
+	configId,
 } from "../shared/preferences.ts";
-import type {
-	ConfigForm,
-	ConfigFormSnapshot,
-} from "@deepseek-ai/dsh-client-ui-settings/client";
+import type { ConfigForm } from "@deepseek-ai/dsh-client-ui-settings/client";
 import { settingsStyle } from "./settings-style.ts";
 
 const zh = {
@@ -137,16 +137,11 @@ const en: Record<keyof typeof zh, string> = {
 	privacy:
 		"Enabled by default. Opening history, re-enabling, stopping or a failed turn can trigger predictions without a new message. DSH sends model-visible context and prediction instructions to the last model used by the conversation. Extra charges may apply. Context may include system and project rules, environment, messages, reasoning, summaries, tool records and attachments. Restarting within 24 hours of the last main request may trigger predictions. Switching away does not cancel valid requests already sent. Cache hits are not guaranteed. DSH may read, convert and upload attachments, include logs and identifiers via request extensions, retry or fail over. Turn off the switch above to stop predictions. Requests already sent may still incur charges.",
 };
-type Form = Pick<ConfigForm<Preferences>, "mutate"> & {
-	state: Pick<
-		ConfigFormSnapshot<Preferences>,
-		"status" | "revision" | "value" | "writable"
-	>;
-};
 type Result<T> = Promise<{ ok: true; value: T } | { ok: false }>;
-type Page = { view: "summary" | "page"; form?: Form };
+type Page = { view: "summary" | "page" };
 type T = (key: keyof typeof zh) => string;
 interface SettingsContext {
+	configForms: { get<T>(id: string): ConfigForm<T> };
 	locale: {
 		register(ns: string, values: { zh: typeof zh; en: typeof en }): () => void;
 		bind(ns: string): T;
@@ -161,7 +156,7 @@ interface SettingsContext {
 	};
 }
 const ns = "composerQuillNext";
-const slot = "plugins.row.config";
+const slot = "plugins.bundle.config";
 function usagePanel(o: Overview, t: T) {
 	type Meter = Omit<Overview["groups"][number], "provider" | "model">;
 	const pct = (a: number, b: number) =>
@@ -322,11 +317,17 @@ export function registerSettings(
 	ctx.effect(() => ctx.locale.register(ns, { zh, en }));
 	const t = ctx.locale.bind(ns);
 	// biome-ignore lint/correctness/noComponentHookFactories: 这是宿主插槽注册入口，只在插件挂载时执行一次。
-	function Settings({ view, form }: Page) {
+	function Settings({ view }: Page) {
+		// 插件页不传入行表单，继续使用原配置命名空间和修订号。
+		const form = ctx.configForms.get<Preferences>(configId);
+		const current = useSyncExternalStore(
+			useCallback((listener: () => void) => form.subscribe(listener), [form]),
+			() => form.getSnapshot(),
+		);
 		const [busy, setBusy] = useState(false);
 		const [failed, setFailed] = useState(false);
 		const [status, setStatus] = useState<Availability>();
-		const current = form?.state;
+
 		const [overview, setOverview] = useState<Overview>();
 		const [pending, setPending] = useState<"clear" | "reset">();
 		const serial = useRef(0);
@@ -388,7 +389,7 @@ export function registerSettings(
 			!current.writable ||
 			current.revision === undefined;
 		async function save(op: Operation) {
-			if (!form || disabled || current?.revision === undefined) return;
+			if (disabled || current?.revision === undefined) return;
 			setFailed(false);
 			setBusy(true);
 			try {
@@ -419,7 +420,13 @@ export function registerSettings(
 		const closePrompt = () => setPending(undefined);
 		return h(
 			"section",
-			{ className: "cp-prefs", "aria-label": t("title"), "aria-busy": busy },
+			{
+				className: "cp-prefs",
+				"data-quill-next-ready":
+					current.status === "ready" && state ? "" : undefined,
+				"aria-label": t("title"),
+				"aria-busy": busy,
+			},
 			h("style", null, settingsStyle),
 			status && status !== "clear" && notice(t(status)),
 			current?.status !== "ready" || !state
@@ -608,7 +615,7 @@ export function registerSettings(
 		);
 	}
 	ctx.slots.inject(slot, () =>
-		ctx.slots.register({ name: slot, key: rowKey, locale: ns }, Settings),
+		ctx.slots.register({ name: slot, key: bundleKey, locale: ns }, Settings),
 	);
 }
 export type SettingsHost = SettingsContext;

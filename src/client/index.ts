@@ -54,7 +54,7 @@ interface Client {
 		register<P>(config: SlotEntry, component: ComponentType<P>): () => void;
 	};
 }
-export const inject = ["slots", "sessions", "remote", "locale"];
+export const inject = ["slots", "sessions", "remote", "locale", "configForms"];
 const overlay = "conversation.input.overlay";
 const placeholder = "conversation.input.placeholder";
 

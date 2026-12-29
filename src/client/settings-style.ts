@@ -1,5 +1,9 @@
 // 插槽的可用宽度与窗口宽度无关。所有规则限定在设置页内。
 export const settingsStyle = `
+/* RC1 始终绘制组件列表。只收起本插件已就绪的唯一正常行，异常或停用时保留恢复入口。 */
+[data-plugin-config]:has([data-quill-next-ready]) ~ div:has(> [data-plugin-rows] > ul > li[data-plugin-row]:only-child:not([data-state])) {
+  display: none;
+}
 .cp-prefs {
   --cp-accent: var(--dsw-alias-state-business-primary, #4868df);
   --cp-muted: var(--dsw-alias-label-secondary, color-mix(in srgb,currentColor 72%,transparent));

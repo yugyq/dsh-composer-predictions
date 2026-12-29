@@ -24,7 +24,7 @@ The plugin does not send unsent draft text to the Host, execute suggested tools 
 
 ## Usage and controls
 
-Open Quill Next in the DSH plugin manager and open its component configuration. Turn off **Predict the next message** to stop predictions, or disable the plugin. The plugin does not manage credentials.
+Open Quill Next in the DSH plugin manager and select **Settings**. Turn off **Predict the next message** to stop predictions, or disable the plugin. The plugin does not manage credentials.
 
 With an empty focused composer, Tab or Right Arrow accepts without sending. Use Ctrl+Z for native undo. Typing or attaching a file hides the suggestion until cleared. Escape dismisses it.
 
