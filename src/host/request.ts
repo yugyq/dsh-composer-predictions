@@ -1,20 +1,20 @@
-import { failureOf, type Outcome, type Usage } from "../core/demand.ts";
-import { validRoute, type Route } from "../shared/preferences.ts";
 import type { Context } from "@deepseek-ai/cordis";
 import type { Agent } from "@deepseek-ai/dsh-agent";
-import type {} from "@deepseek-ai/dsh-llm";
+import { failureOf, type Outcome, type Usage } from "../core/demand.ts";
 import { prompt } from "../core/prompt.ts";
 import { ResponseReader } from "../core/protocol.ts";
+import { validRoute } from "../shared/preferences.ts";
+import type { Anchor } from "./context.ts";
 
 // 同步获取同一会话的投影。只挑选调用所需字段，不沿用主会话采样配置。
 export function snapshot(
 	a: Agent,
 	latest: ReadonlySet<string>,
-	selected?: Route,
+	selected = modelOf(a),
 ) {
 	const s = a.session;
 	const header = s.requestHeader();
-	const route = selected ?? a.model.current() ?? header?.config;
+	const route = selected;
 	if (!validRoute(route)) return;
 	const history = s.deriveMessages();
 	if (
@@ -40,18 +40,27 @@ export function snapshot(
 	const toolHistory = s.toolHistory();
 	const tools = header?.tools;
 	return {
-		route: { provider: route.provider, model: route.model },
+		route,
 		messages,
 		toolHistory,
 		...(tools ? { tools: [...tools] } : {}),
 	};
 }
-export function modelOf(a: Agent, selected?: Route) {
-	const route =
-		selected ?? a.model.current() ?? a.session.requestHeader()?.config;
-	if (validRoute(route))
-		return { model: route.model, provider: route.provider };
-	return;
+export function modelOf(a: Agent, anchor?: Anchor) {
+	const route = a.session.requestHeader()?.config;
+	if (
+		!validRoute(route) ||
+		(anchor &&
+			(route.provider !== anchor.provider || route.model !== anchor.model))
+	)
+		return;
+	return {
+		provider: route.provider,
+		model: route.model,
+		...(route.reasoningEffort !== undefined
+			? { reasoningEffort: route.reasoningEffort }
+			: {}),
+	};
 }
 // 复用准备阶段的能力信息。DSH 未声明文件模态，文件仍交由原生适配。
 export function latestSupported(
@@ -76,43 +85,59 @@ export function latestSupported(
 			),
 	);
 }
+export function acceptsEffort(
+	effort: string | undefined,
+	reasoning?: { efforts: readonly { id: string }[] },
+) {
+	return reasoning
+		? effort !== undefined && reasoning.efforts.some((e) => e.id === effort)
+		: effort === undefined;
+}
 export async function predict(
 	ctx: Context,
 	a: Agent,
 	signal: AbortSignal,
 	latest: ReadonlySet<string>,
 	valid: () => boolean,
-	selected?: Route,
-	onUsage?: (usage: Usage) => void,
+	selected: NonNullable<ReturnType<typeof modelOf>>,
+	onUsage: (usage: Usage) => void,
+	onSend: () => void,
 ): Promise<Outcome | undefined> {
 	try {
 		const input = snapshot(a, latest, selected);
 		if (!input || !valid() || signal.aborted) return;
 		const { route, ...history } = input;
+		let compatible = false;
 		const prepared = await ctx.llm.prepareCall(
 			{ ...route, maxTokens: 1024 },
 			signal,
 			(controls, info) => {
-				const effort = info.reasoning?.efforts[0]?.id;
-				return effort ? { ...controls, reasoningEffort: effort } : controls;
+				compatible = acceptsEffort(route.reasoningEffort, info.reasoning);
+				return controls;
 			},
 		);
 		if (signal.aborted || !valid()) return;
+		const actual = prepared.config;
+		if (
+			!compatible ||
+			actual.provider !== route.provider ||
+			actual.model !== route.model ||
+			actual.maxTokens !== 1024 ||
+			actual.reasoningEffort !== route.reasoningEffort
+		)
+			return { kind: "config" };
 		if (!latestSupported(input.messages, latest, prepared.inputModalities))
 			return;
 		const reader = new ResponseReader();
 		// 只走独立模型流，不进入 Agent 循环。请求发出后切换窗口不再中止。
+		onSend();
 		for await (const chunk of prepared.stream({
 			...prepared.config,
 			...history,
 			signal,
 		})) {
 			if (signal.aborted) return;
-			if (chunk.type === "usage")
-				onUsage?.({
-					inputTokens: chunk.usage.inputTokens,
-					outputTokens: chunk.usage.outputTokens,
-				});
+			if (chunk.type === "usage") onUsage(chunk.usage);
 			if (
 				chunk.type === "finish" &&
 				(chunk.reason.kind === "error" || chunk.reason.kind === "aborted")

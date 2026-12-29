@@ -1,17 +1,30 @@
-import type { Session } from "@deepseek-ai/dsh-session";
-import type { Agent } from "@deepseek-ai/dsh-agent";
 import type { Context } from "@deepseek-ai/cordis";
+import type { Agent } from "@deepseek-ai/dsh-agent";
 import type {} from "@deepseek-ai/dsh-goal";
+import type { Session } from "@deepseek-ai/dsh-session";
 
+export type Anchor = { provider: string; model: string; time: number };
+export function recent(anchor: Anchor | undefined, now = Date.now()) {
+	return (
+		!!anchor &&
+		Number.isFinite(anchor.time) &&
+		anchor.time > 0 &&
+		now >= anchor.time &&
+		now - anchor.time < 4 * 3600_000
+	);
+}
 export type Basis = {
+	anchor: Anchor | undefined;
 	key: string;
 	ids: Set<string>;
 	completed: number | undefined;
 };
-// 每次只读当前会话的末轮。不要把标题、压缩事件或日志总长度用作预测身份。
+// 末轮没有请求时仅向前寻找实际请求锚点。不要把标题、压缩事件或日志总长度用作预测身份。
 export async function basis(s: Session): Promise<Basis | undefined> {
 	const ids = new Set<string>();
 	let completed: number | undefined;
+	let anchor: Anchor | undefined,
+		decided = false;
 	let start = -1,
 		automatic = false,
 		human = false;
@@ -24,13 +37,34 @@ export async function basis(s: Session): Promise<Basis | undefined> {
 		for (let i = events.length - 1; i >= 0; i--) {
 			const e = events[i];
 			if (!e) return;
+			if (!decided) {
+				if (e.type === "assistant/message") {
+					decided = true;
+					const source = e.data.message.source;
+					if (source?.kind === "model")
+						anchor = {
+							time: e.time,
+							provider: source.provider,
+							model: source.model,
+						};
+				} else if (
+					e.type === "request/header" ||
+					e.type === "assistant/attempt"
+				)
+					decided = true;
+			}
+			if (start >= 0) {
+				if (decided) break scan;
+				continue;
+			}
 			switch (e.type) {
 				case "turn/end":
 					if (e.data.reason.kind === "completed") completed = e.seq;
 					break;
 				case "turn/start":
 					start = e.seq;
-					break scan;
+					if (decided || !ids.size) break scan;
+					break;
 				case "user/message":
 					if (e.data.source.kind === "user") {
 						human = true;
@@ -53,7 +87,7 @@ export async function basis(s: Session): Promise<Basis | undefined> {
 		end = from;
 	}
 	if (!ids.size || (!human && automatic)) return;
-	return { key: JSON.stringify([start, ...marks]), ids, completed };
+	return { anchor, key: JSON.stringify([start, ...marks]), ids, completed };
 }
 
 export function idle(

@@ -1,16 +1,17 @@
 // 仅在批次授权后运行。模拟路由唯一，无网络或真实服务回退。
 import assert from "node:assert/strict";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { readFileSync, appendFileSync, existsSync } from "node:fs";
 import { setTimeout as wait } from "node:timers/promises";
+import { Context } from "@deepseek-ai/cordis";
 import { TypertGatewayService } from "@deepseek-ai/dsh-api-gateway";
 import { RemoteStream } from "@deepseek-ai/dsh-api-gateway/client";
-import { Context } from "@deepseek-ai/cordis";
-import { LlmRuntime, LlmAdapter } from "@deepseek-ai/dsh-llm";
+import { LlmAdapter, LlmRuntime } from "@deepseek-ai/dsh-llm";
 import { remoteMethods } from "@deepseek-ai/dsh-typert-protocol";
 import { apply } from "../dist/index.js";
 import { TYPERT } from "../dist/typert.js";
 import { prompt } from "../src/core/prompt.ts";
+
 if (!process.argv.includes("--approved-local"))
 	throw Error("Requires explicit batch approval");
 const require = createRequire(import.meta.url);
@@ -101,7 +102,7 @@ class Local extends LlmAdapter {
 			{ once: true },
 		);
 		if (["timeout", "cancel", "slow"].includes(mode))
-			await wait(mode === "timeout" ? 5150 : 100);
+			await wait(mode === "timeout" ? 10150 : 100);
 		times.at(-1).arrived = performance.now() - timing.start;
 		if (mode === "limit") {
 			throw Object.assign(new Error("context exceeded"), {
@@ -138,7 +139,7 @@ const session = {
 	append(type, data) {
 		trace.writes++;
 		if (type === "turn/start") trace.turns++;
-		const event = { seq: log.length, type, data };
+		const event = { time: Date.now(), seq: log.length, type, data };
 		log.push(event);
 		ctx.emit("session/event", session, event);
 	},
@@ -370,6 +371,7 @@ const send = (role, content) => {
 		content,
 		id: "m" + log.length,
 		source: {
+			...(role === "assistant" ? route : {}),
 			kind: role === "assistant" ? "model" : role === "user" ? origin : role,
 		},
 	};
@@ -462,7 +464,7 @@ async function run(mode) {
 			append("turn/start", { turn: ++turn });
 			snapshot = baseline();
 		}
-		await wait(mode === "timeout" ? 5300 : mode === "cancel" ? 185 : 70);
+		await wait(mode === "timeout" ? 10300 : mode === "cancel" ? 185 : 70);
 		assert.equal(placeholder.textContent, "");
 		assert.ok(!frames.slice(start).some((f) => f.text));
 		if (["timeout", "cancel"].includes(mode)) {
@@ -470,7 +472,7 @@ async function run(mode) {
 			const { abort, arrived } = times.at(-1);
 			console.log(mode, Math.round(abort), Math.round(arrived));
 			assert.ok(abort < arrived);
-			if (mode === "timeout") assert.ok(abort >= 4800 && abort < 5140);
+			if (mode === "timeout") assert.ok(abort >= 9800 && abort < 10140);
 		}
 	}
 	assert.equal(await cached(), null);

@@ -8,15 +8,17 @@ Development build for DSH 0.4.0-rc.1. The release candidate still needs Windows 
 
 ## Before enabling
 
+**Back up before upgrading.** The one-time migration removes the separate model setting and resets prediction records, dismissals, cooldowns and usage totals. It keeps the switch and drafts. An enabled plugin may trigger predictions on upgrade.
+
 Predictions are on by default. Opening an old conversation, restoring a window, restarting, re-enabling predictions, or stopping a task can send existing context to the model and incur charges without a new message. Normal completion can trigger immediately. Other eligible states require 500 ms of continuous availability. Visiting several conversations can trigger separate calls. DSH may retry or fail over, and cancelled requests can still incur charges.
 
-The default model follows the conversation. Depending on the model and DSH, requests can include model-visible messages, system and project instructions, environment, summaries, past reasoning, tool definitions and results, attachments and prediction instructions. DSH may read, convert and upload attachments. Request extensions may include logs, identifiers or plugin inventories. Selecting another model or failing over may send this data to a different provider. Check the provider's policy first.
+Predictions reuse the provider, model and reasoning effort from the last confirmed main request. A pending selection does not take effect until the next main request. New predictions require a request completed less than four hours ago. Existing suggestions remain available. If the route cannot be verified, prediction is skipped. Each task has a 10-second budget and a 1024-token output limit. Suggestions are limited to 240 Unicode code points. Cache hits are not guaranteed. Depending on the model and DSH, requests can include model-visible messages, system and project instructions, environment, summaries, past reasoning, tool definitions and results, attachments and prediction instructions. DSH may read, convert and upload attachments. Request extensions may include logs, identifiers or plugin inventories. Host failover may send this data to a different provider. Check the provider's policy first.
 
 The plugin does not send unsent draft text to the Host, execute suggested tools or write predictions to the conversation. Plugin diagnostics use fixed messages. The plugin uploads no telemetry. DSH and providers have separate data handling practices.
 
 ## Usage and controls
 
-Open Composer Predictions in the DSH plugin manager and open its component configuration. Turn off **Predict the next message** to stop predictions, or disable the plugin. Changing the prediction model affects future tasks only. The plugin uses DSH's catalog and does not manage credentials.
+Open Composer Predictions in the DSH plugin manager and open its component configuration. Turn off **Predict the next message** to stop predictions, or disable the plugin. The plugin does not manage credentials.
 
 With an empty focused composer, Tab or Right Arrow accepts without sending. Use Ctrl+Z for native undo. Typing or attaching a file hides the suggestion until cleared. Escape dismisses it.
 
@@ -25,5 +27,15 @@ Predictions pause when DSH reports legacy Quill enabled and are checked again wh
 The plugin stores the latest valid result and deduplication state per conversation and aggregate statistics locally through DSH. Dismissals and explicit empty results suppress further predictions for that context. A temporary failure requires a new trigger after a 60-second cooldown. Reopening or accepting the same result again does not inflate counts.
 
 Disabling predictions retains the cache. Clearing the cache cancels tasks but keeps dismissals, empty results, protocol failures and cooldowns. It does not trigger a new call. Resetting statistics only affects new tasks. A DSH storage change triggers cleanup only when DSH confirms that the conversation is gone. If loading fails or the snapshot format is unknown, the plugin leaves the original file intact and works in memory. After restart, records may be lost, calls repeated or stale suggestions restored.
+
+## Usage and estimates
+
+Known input includes uncached tokens, cache reads and writes. The hit rate divides total reads by total input across tasks with complete breakdowns. Usage and pricing coverage divide tasks with reported usage and fully priced tasks respectively by all started tasks. Failed or cancelled calls may incur charges. Unknown cost does not imply free usage.
+
+No compatible DSH or third-party quote service has been verified for this version. Built-in estimates apply only to verified official DeepSeek routes. Account estimates use public API rates. Check your actual bill. Pricing uses Beijing time at dispatch. Missing rates, unpriced cache writes or an unavailable required holiday calendar leave costs unknown. Totals retain historical rates.
+
+Pricing and holiday references checked on 2026-12-29 include [DeepSeek](https://api-docs.deepseek.com/zh-cn/quick_start/pricing/) · [2026](https://www.beijing.gov.cn/zhengce/zhengcefagui/202511/t20251104_4258873.html) · [2027](https://www.forestry.gov.cn/lyj/1/szxx/20261105/695102.html).
+
+## Development
 
 Use Node.js 24 and pnpm 11. Run pnpm install --frozen-lockfile and then node scripts/offline.mjs --ui for isolated checks and build. See integration/README.md in the source tree for controlled testing requirements.

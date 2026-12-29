@@ -2,6 +2,7 @@ import type { Context } from "@deepseek-ai/cordis";
 import { z } from "zod";
 import { Demand } from "../core/demand.ts";
 import { parseSuggestion } from "../core/protocol.ts";
+import { statistics } from "../shared/contract.ts";
 
 // 只使用 DSH 自己的 JSON 后端。单个版本化快照同时提交结果去重位与计数。
 type Unit = {
@@ -27,7 +28,11 @@ const key = z.string().min(1),
 	n = z.number().nonnegative();
 const record = z.union([
 	z.strictObject({ key, kind: z.enum(["running", "empty", "rejected"]) }),
-	z.strictObject({ key, kind: z.enum(["protocol", "capacity"]), route: key }),
+	z.strictObject({
+		key,
+		kind: z.enum(["protocol", "capacity", "config"]),
+		route: key,
+	}),
 	z.strictObject({ key, kind: z.literal("temporary"), route: key, until: n }),
 	z.strictObject({
 		key,
@@ -43,7 +48,12 @@ const record = z.union([
 ]);
 const entry = z.tuple([key, record]);
 const saved = z.strictObject({
+	format: z.literal(2),
 	records: z.array(z.unknown()),
+	stats: statistics,
+});
+const previous = z.strictObject({
+	records: z.array(entry),
 	stats: z.strictObject({
 		cycle: n,
 		tasks: n,
@@ -92,7 +102,8 @@ export class LocalState extends Demand {
 		this.unit = unit;
 		const data = (await unit.loadAll()).global;
 		// 只有空库或已识别的快照才允许写入，避免一次读错误覆盖原文件。
-		if (data != null) {
+		const migrate = data != null && previous.safeParse(data).success;
+		if (data != null && !migrate) {
 			const result = saved.parse(data);
 			for (const raw of result.records) {
 				const parsed = entry.safeParse(raw);
@@ -101,6 +112,7 @@ export class LocalState extends Demand {
 			this.stats = result.stats;
 		}
 		this.writable = true;
+		if (migrate) await this.save();
 	}
 	forget(id: string) {
 		if (this.loading) {
@@ -115,7 +127,11 @@ export class LocalState extends Demand {
 			.then(async () => {
 				if (!this.unit || !this.writable) return;
 				await this.unit.setGlobal(
-					structuredClone({ records: [...this.records], stats: this.stats }),
+					structuredClone({
+						format: 2,
+						records: [...this.records],
+						stats: this.stats,
+					}),
 				);
 				this.degraded = false;
 			})

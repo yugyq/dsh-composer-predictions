@@ -1,11 +1,13 @@
 // 预置的是上次已落盘的状态，不注入模型或请求响应。
-import { Context } from "@deepseek-ai/cordis";
-import { pathToFileURL } from "node:url";
-import { setImmediate as tick } from "node:timers/promises";
-import { mock } from "node:test";
+
 import assert from "node:assert/strict";
-import { totals, routeKey } from "../src/core/demand.ts";
+import { mock } from "node:test";
+import { setImmediate as tick } from "node:timers/promises";
+import { pathToFileURL } from "node:url";
+import { Context } from "@deepseek-ai/cordis";
+import { routeKey, totals } from "../src/core/demand.ts";
 import { basis } from "../src/host/context.ts";
+
 const { apply } = await import(
 	pathToFileURL(`${process.env.DSH_OFFLINE_BUILD}/dist/index.js`)
 );
@@ -18,8 +20,19 @@ const events = [
 		data: { source: { kind: "user" }, id: "user1" },
 	},
 	{
-		type: "turn/end",
+		type: "assistant/message",
+		time: 19000,
 		seq: 2,
+		data: {
+			message: {
+				id: "answer",
+				source: { kind: "model", provider: "a", model: "b" },
+			},
+		},
+	},
+	{
+		type: "turn/end",
+		seq: 3,
 		data: { turn: 1, reason: { kind: "completed" } },
 	},
 ];
@@ -29,14 +42,14 @@ let reads = 0,
 const session = {
 	id: "local",
 	header: { createdAt: 1 },
-	seq: 3,
+	seq: 4,
 	readEvents: async (i, j) => {
 		reads++;
 		if (delay) await delay.promise;
 		return events.slice(i, j);
 	},
 	isOwnSeq: () => true,
-	requestHeader: () => undefined,
+	requestHeader: () => ({ config: route }),
 	deriveMessages: () => {
 		projection++;
 		return [];
@@ -53,7 +66,7 @@ const a = {
 const stats = totals();
 let stored;
 function seed(fields) {
-	stored = { records: [[session.id, { key, ...fields }]], stats };
+	stored = { format: 2, records: [[session.id, { key, ...fields }]], stats };
 }
 const settle = async () => {
 	for (let i = 0; i < 4; i++) await tick();
@@ -133,6 +146,8 @@ try {
 		shown: false,
 		accepted: false,
 	});
+	// 历史结果跨越生成窗口后仍可在两个窗口恢复。
+	mock.timers.tick(14400000);
 	let host = await mount();
 	const first = await host.connect(),
 		second = await host.connect();
@@ -155,7 +170,16 @@ try {
 	await settle();
 	assert.equal(projection, 0);
 	await host.close();
-	for (const kind of ["empty", "protocol", "temporary"]) {
+	seed({ kind: "running" });
+	host = await mount();
+	client = await host.connect();
+	mock.timers.tick(1000);
+	await settle();
+	assert.equal(projection, 0);
+	assert.equal((await client.owner.manage("inspect")).tasks, 0);
+	await host.close();
+	events[2].time = Date.now();
+	for (const kind of ["empty", "protocol", "temporary", "config"]) {
 		seed(
 			kind === "empty"
 				? { kind }
@@ -184,7 +208,7 @@ try {
 		assert.equal(projection, 0);
 		mock.timers.tick(1);
 		await settle();
-		assert.equal(projection, kind === "empty" ? 0 : 1);
+		assert.equal(projection, kind === "temporary" ? 1 : 0);
 		projection = 0;
 		await host.close();
 	}
@@ -223,6 +247,7 @@ try {
 	// 只检查有记录且当前未加载的会话。普通释放和查询失败均不等于删除。
 	const checked = [];
 	stored = {
+		format: 2,
 		stats,
 		records: ["local", "removed", "unloaded", "error"].map((id) => [
 			id,

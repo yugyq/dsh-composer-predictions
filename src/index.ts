@@ -1,14 +1,22 @@
 import type { Context } from "@deepseek-ai/cordis";
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import type { Session } from "@deepseek-ai/dsh-session";
-import { Round } from "./core/round.ts";
+import { type Outcome, totals } from "./core/demand.ts";
 import { Room } from "./core/room.ts";
-import { type Outcome, type Usage, totals, routeKey } from "./core/demand.ts";
+import { budgetMs, Round } from "./core/round.ts";
+import { startUsage } from "./core/usage.ts";
 import { PredictionService } from "./host/channel.ts";
-import { basis, idle, type Basis } from "./host/context.ts";
-import { LocalState } from "./host/storage.ts";
+import { type Basis, basis, idle, recent } from "./host/context.ts";
+import {
+	checkLegacy,
+	cleanRoute,
+	type Options,
+	officialRoute,
+	preferences,
+} from "./host/preferences.ts";
 import { modelOf, predict } from "./host/request.ts";
-import { checkLegacy, preferences, type Options } from "./host/preferences.ts";
+import { LocalState } from "./host/storage.ts";
+
 export { Config } from "./host/preferences.ts";
 export const inject = ["sessions", "agents", "llm", "typertGateway"];
 
@@ -35,6 +43,7 @@ class Watch extends Room {
 export function apply(ctx: Context, config: Options = {}) {
 	const rooms = new Map<string, Watch>();
 	const state = new LocalState(ctx);
+	const cleaned = state.loaded.then(() => (disposed ? false : cleanRoute(ctx)));
 	const paused = new WeakMap<Agent, Set<unknown>>();
 	let active = true,
 		disposed = false,
@@ -69,32 +78,6 @@ export function apply(ctx: Context, config: Options = {}) {
 	ctx.on("loader/volatile-update", () => {
 		refresh();
 	});
-	// 与单纯切换预测模型区别开，只复核宿主报告恢复机会的失败路由。
-	function recover(provider?: string) {
-		if (!state.blocked.size) return;
-		const affected = new Set<string>();
-		for (const target of state.blocked) {
-			if (provider === undefined || JSON.parse(target)[0] === provider) {
-				state.blocked.delete(target);
-				affected.add(target);
-			}
-		}
-		for (const [id, r] of rooms) {
-			if (!active || !r.eligible) continue;
-			const a = ctx.agents.get(id as Session["id"]);
-			if (!a || !idle(ctx, a, paused)) continue;
-			try {
-				const route = modelOf(a, preferences(config).route);
-				if (route && affected.has(routeKey(route))) check(id, r);
-			} catch {
-				/* 原生模型尚未就绪 */
-			}
-		}
-	}
-	ctx.on("llm/models-updated", (provider) => recover(provider), {
-		global: true,
-	});
-	ctx.on("llm/adapters-updated", () => recover(), { global: true });
 	refresh();
 	function detach(id: string, r: Watch) {
 		if (
@@ -138,7 +121,8 @@ export function apply(ctx: Context, config: Options = {}) {
 		return {
 			...state.stats,
 			degraded: state.degraded,
-			blocked: state.blocked.size > 0,
+			migrationWarning: !(await cleaned),
+			blocked: [...state.records.values()].some((rec) => rec.kind === "config"),
 		};
 	});
 
@@ -152,7 +136,7 @@ export function apply(ctx: Context, config: Options = {}) {
 			!disposed && active && rooms.get(id) === r && r.revision === rev;
 		// 等待同一批事件及网关的草稿通知落定，不能在事件回调中阻塞宿主。
 		void (async () => {
-			await state.loaded;
+			await cleaned;
 			await new Promise<void>((resolve) => setImmediate(resolve));
 			if (!current() || !r.eligible) return;
 			const a = ctx.agents.get(id as Session["id"]);
@@ -190,7 +174,7 @@ export function apply(ctx: Context, config: Options = {}) {
 				r.replace(restored);
 				return;
 			}
-			const route = modelOf(a, preferences(config).route);
+			const route = recent(info.anchor) ? modelOf(a, info.anchor) : undefined;
 			if (!route || !state.canStart(id, info.key, route, triggeredAt)) return;
 			const task: Round = new Round(
 				crypto.randomUUID(),
@@ -222,17 +206,31 @@ export function apply(ctx: Context, config: Options = {}) {
 		valid: () => boolean,
 	) {
 		const start = performance.now();
-		const route = modelOf(a, preferences(config).route);
+		const route = recent(info.anchor) ? modelOf(a, info.anchor) : undefined;
 		if (!route || !state.canStart(id, info.key, route) || !r.eligible) {
 			if (r.round === task) r.replace();
 			return;
 		}
 		const cycle = state.stats.cycle;
-		let usage: Usage | undefined;
+		const meter = startUsage(state.stats, route);
+		let sent = 0,
+			official = false;
 		let finished = false;
+		const settle = () => meter.settle(state.stats, sent, official);
+		signal.addEventListener(
+			"abort",
+			() => {
+				if (!finished) {
+					settle();
+					void state.save();
+				}
+			},
+			{ once: true },
+		);
 		const finish = (out: Outcome) => {
 			if (finished || signal.aborted || r.round !== task || disposed) return;
 			finished = true;
+			settle();
 			state.finish(
 				id,
 				info.key,
@@ -241,7 +239,6 @@ export function apply(ctx: Context, config: Options = {}) {
 				out,
 				cycle,
 				performance.now() - start,
-				usage,
 			);
 			void state.save();
 			if (out.kind !== "ready") {
@@ -251,18 +248,31 @@ export function apply(ctx: Context, config: Options = {}) {
 			}
 		};
 		task.onTimeout = () => finish({ kind: "temporary" });
-		state.stats.tasks++;
+
 		state.records.set(id, { key: info.key, kind: "running" });
 		await state.save();
 		const canSend = () =>
-			valid() && r.eligible && state.canStart(id, info.key, route);
+			valid() &&
+			recent(info.anchor) &&
+			r.eligible &&
+			state.canStart(id, info.key, route);
 		const result = canSend()
-			? await predict(ctx, a, signal, info.ids, canSend, route, (u) => {
-					usage = u;
-				})
+			? await predict(
+					ctx,
+					a,
+					signal,
+					info.ids,
+					canSend,
+					route,
+					meter.update,
+					() => {
+						sent = Date.now();
+						official = officialRoute(ctx, route.provider);
+					},
+				)
 			: undefined;
 		if (signal.aborted || r.round !== task) return;
-		if (!valid() && performance.now() - start >= 5000) {
+		if (!valid() && performance.now() - start >= budgetMs) {
 			finish({ kind: "temporary" });
 			return;
 		}

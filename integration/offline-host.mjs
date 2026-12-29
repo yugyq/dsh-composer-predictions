@@ -1,10 +1,11 @@
 // 只观察等待状态与本地存储。用空投影截断发送路径，不提供任何模型服务。
 import assert from "node:assert/strict";
 import { mock } from "node:test";
-import { pathToFileURL } from "node:url";
 import { setImmediate as tick } from "node:timers/promises";
+import { pathToFileURL } from "node:url";
 import { Context } from "@deepseek-ai/cordis";
 import { remoteMethods } from "@deepseek-ai/dsh-typert-protocol";
+
 const dist = process.env.DSH_OFFLINE_BUILD;
 assert.ok(dist);
 const { apply } = await import(pathToFileURL(`${dist}/dist/index.js`));
@@ -27,7 +28,7 @@ const s = {
 		return log.length;
 	},
 	readEvents: async (from, to) => log.slice(from, to),
-	requestHeader: () => undefined,
+	requestHeader: () => ({ config: { provider: "local", model: "unused" } }),
 	deriveMessages: () => {
 		reads++;
 		return [];
@@ -90,7 +91,7 @@ async function settle() {
 	await tick();
 }
 function event(type, data) {
-	const e = { type, data, seq: log.length };
+	const e = { type, data, time: Date.now(), seq: log.length };
 	log.push(e);
 	if (attached) c.emit("session/event", s, e);
 }
@@ -98,6 +99,12 @@ function next(kind, source = "user") {
 	open = log.length;
 	event("turn/start", { turn: ++turn });
 	event("user/message", { source: { kind: source }, id: `u${turn}` });
+	event("assistant/message", {
+		message: {
+			id: "a" + turn,
+			source: { kind: "model", provider: "local", model: "unused" },
+		},
+	});
 	open = null;
 	event("turn/end", { turn, reason: { kind } });
 }

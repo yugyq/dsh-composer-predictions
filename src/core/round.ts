@@ -1,3 +1,4 @@
+export const budgetMs = 10_000;
 // 单次尝试。重试资格由 Host 依据上下文和真实触发事件决定。
 export class Round {
 	private wait?: ReturnType<typeof setTimeout> | undefined;
@@ -59,10 +60,10 @@ export class Round {
 		if (this.started || this.controller.signal.aborted) return;
 		this.started = true;
 		const signal = this.controller.signal;
-		const expires = performance.now() + 5000;
+		const expires = performance.now() + budgetMs;
 		const valid = () =>
 			!signal.aborted && performance.now() < expires && this.valid();
-		this.deadline = setTimeout(() => this.expire(), 5000);
+		this.deadline = setTimeout(() => this.expire(), budgetMs);
 		try {
 			if (!valid()) {
 				this.onInvalid?.();

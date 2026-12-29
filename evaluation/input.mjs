@@ -14,9 +14,8 @@ export function inputFor(id) {
 		content: [{ type: "text", text: content }],
 	}));
 	const agent = {
-		model: { current: () => ({ provider: "offline", model: "text" }) },
 		session: {
-			requestHeader: () => undefined,
+			requestHeader: () => ({ config: { provider: "offline", model: "text" } }),
 			deriveMessages: () => messages,
 			toolHistory: () => undefined,
 		},

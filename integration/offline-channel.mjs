@@ -1,11 +1,13 @@
 // 两端用正式 Cordis 与 Gateway。仅以进程内管道连接，没有网络或 LLM 服务。
+
+import assert from "node:assert/strict";
+import { setImmediate as tick } from "node:timers/promises";
+import { pathToFileURL } from "node:url";
 import { Context } from "@deepseek-ai/cordis";
 import { TypertGatewayService } from "@deepseek-ai/dsh-api-gateway";
 import * as gateway from "@deepseek-ai/dsh-api-gateway/client";
 import { remoteInfo } from "../src/shared/contract.ts";
-import { pathToFileURL } from "node:url";
-import assert from "node:assert/strict";
-import { setImmediate as tick } from "node:timers/promises";
+
 const dir = process.env.DSH_OFFLINE_BUILD;
 assert.ok(dir);
 const host = await import(pathToFileURL(`${dir}/dist/index.js`));
@@ -14,6 +16,7 @@ const h = new Context(),
 	web = new Context();
 const log = [];
 const session = {
+	requestHeader: () => ({ config: { provider: "test", model: "test" } }),
 	get seq() {
 		return log.length;
 	},
@@ -132,13 +135,19 @@ try {
 	assert.deepEqual((await reader.next()).value, { id: "", text: null });
 	handle.send({ eligible: false });
 	const emit = (type, data) => {
-		const e = { type, data, seq: log.length };
+		const e = { type, data, time: Date.now(), seq: log.length };
 		log.push(e);
 		h.emit("session/event", session, e);
 	};
 	emit("turn/start", { turn: 1 });
 	emit("step/start", { turn: 1, step: 1 });
 	emit("user/message", { id: "u", source: { kind: "user" } });
+	emit("assistant/message", {
+		message: {
+			id: "a",
+			source: { kind: "model", provider: "test", model: "test" },
+		},
+	});
 	emit("turn/end", { turn: 1, reason: { kind: "aborted" } });
 	handle.send({ eligible: true });
 	await tick();

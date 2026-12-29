@@ -1,9 +1,9 @@
-import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import test from "node:test";
+import { prompt } from "../src/core/prompt.ts";
 import { parseSuggestion, ResponseReader } from "../src/core/protocol.ts";
 import { Round } from "../src/core/round.ts";
-import { prompt } from "../src/core/prompt.ts";
 
 test("T06 冻结附录 A 保持逐字一致", () => {
 	assert.equal(
@@ -129,7 +129,7 @@ for (const mode of ["cancel", "timeout", "stale", "hidden"]) {
 		r.update(true);
 		r.update(false);
 		if (mode === "timeout") {
-			t.mock.timers.tick(4999);
+			t.mock.timers.tick(9999);
 			assert.equal(signal.aborted, false);
 			t.mock.timers.tick(1);
 		}
