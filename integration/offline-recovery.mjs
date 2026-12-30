@@ -73,6 +73,7 @@ const settle = async () => {
 };
 async function mount(persistence) {
 	const c = new Context();
+	c.provide("loader", { entries: () => [] });
 	c.provide("sessions", {
 		get: (id) => (id === session.id ? session : undefined),
 	});

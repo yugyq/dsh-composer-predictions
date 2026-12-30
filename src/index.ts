@@ -9,6 +9,7 @@ import { PredictionService } from "./host/channel.ts";
 import { type Basis, basis, idle, recent } from "./host/context.ts";
 import {
 	checkLegacy,
+	type LegacyState,
 	type Options,
 	officialRoute,
 	preferences,
@@ -45,13 +46,17 @@ export function apply(ctx: Context, config: Options = {}) {
 	const paused = new WeakMap<Agent, Set<unknown>>();
 	let active = true,
 		disposed = false,
-		warned = false;
+		lastLegacy: LegacyState | undefined;
 	function refresh() {
-		const conflict = checkLegacy(ctx);
-		if (conflict === "conflict" && !warned)
-			ctx.logger.warn("Predictions paused while Composer Quill is enabled");
-		warned = conflict === "conflict";
-		const enabled = preferences(config).enabled && !warned;
+		const legacy = checkLegacy(ctx);
+		if (legacy !== "clear" && legacy !== lastLegacy)
+			ctx.logger.warn(
+				legacy === "conflict"
+					? "Predictions paused while Composer Quill is enabled"
+					: "Predictions paused because Composer Quill status is unknown",
+			);
+		lastLegacy = legacy;
+		const enabled = preferences(config).enabled && legacy === "clear";
 		if (active !== enabled) {
 			active = enabled;
 			for (const [id, r] of rooms) {
@@ -60,7 +65,7 @@ export function apply(ctx: Context, config: Options = {}) {
 				if (enabled) check(id, r);
 			}
 		}
-		return conflict;
+		return legacy;
 	}
 	let queued = false;
 	const sync = () => {

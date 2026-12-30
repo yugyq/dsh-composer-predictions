@@ -17,25 +17,65 @@ function read<T>(v: Live<T>): T {
 export function preferences(options: Options) {
 	return { enabled: read(options.enabled) ?? true };
 }
-type Entry = { options: { name: string }; disabled: boolean };
-export function legacyState(entries: Iterable<Entry> | undefined) {
+export type LegacyState = "clear" | "conflict" | "unknown";
+type Entry = {
+	options?: { name?: unknown } | null;
+	disabled?: unknown;
+};
+// 只认完整枚举后的明确结论；旧版明确启用优先，其余不明确一律暂停。
+export function legacyState(
+	entries: Iterable<unknown> | undefined,
+): LegacyState {
 	if (!entries) return "unknown";
-	for (const e of entries)
-		if (e.options.name === legacyName && e.disabled === false)
-			return "conflict";
-	return "clear";
+	let uncertain = false;
+	try {
+		const iterate = entries[Symbol.iterator];
+		if (typeof iterate !== "function") return "unknown";
+		const iterable = {
+			[Symbol.iterator]: () => iterate.call(entries),
+		};
+		for (const raw of iterable) {
+			try {
+				if (!raw || typeof raw !== "object") {
+					uncertain = true;
+					continue;
+				}
+				const entry = raw as Entry;
+				const options = entry.options;
+				if (!options || typeof options !== "object") {
+					uncertain = true;
+					continue;
+				}
+				const name = options.name;
+				if (typeof name !== "string" || name.trim() === "") {
+					uncertain = true;
+					continue;
+				}
+				if (name !== legacyName) continue;
+				const disabled = entry.disabled;
+				if (disabled === false) return "conflict";
+				if (disabled !== true) uncertain = true;
+			} catch {
+				uncertain = true;
+			}
+		}
+	} catch {
+		return "unknown";
+	}
+	return uncertain ? "unknown" : "clear";
 }
 // 只使用 Loader 公布的模块名与开关，不解析旧插件配置。
-export function checkLegacy(ctx: Context) {
+export function checkLegacy(ctx: Context): LegacyState {
 	try {
 		const loader = (
 			ctx as unknown as {
-				get(name: string): { entries(): Iterable<Entry> } | undefined;
+				get(name: string): { entries?: unknown } | undefined;
 			}
 		).get("loader");
-		return legacyState(loader?.entries());
+		if (!loader || typeof loader.entries !== "function") return "unknown";
+		return legacyState(loader.entries() as Iterable<unknown> | undefined);
 	} catch {
-		return "unknown" as const;
+		return "unknown";
 	}
 }
 

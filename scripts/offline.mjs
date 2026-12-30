@@ -169,8 +169,13 @@ try {
 		assert.ok(meta.description.trim());
 		if (language === "zh") assert.match(meta.description, /[\p{Script=Han}]/u);
 	}
-	const suites = ["offline-host", "offline-recovery", "offline-channel"];
-	if (ui) suites.push("settings", "offline-editor");
+	const suites = [
+		"offline-host",
+		"offline-legacy",
+		"offline-recovery",
+		"offline-channel",
+	];
+	if (ui) suites.push("settings", "settings-status", "offline-editor");
 	for (const suite of suites)
 		run("integration/" + suite + ".mjs", [], root, join(unpack, "package"));
 	assert.equal(await hash(tarball), digest);

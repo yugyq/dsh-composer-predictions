@@ -254,6 +254,18 @@ try {
 	assert.deepEqual(insertions, ["fresh", "Tab sample"]);
 	assert.ok(sent.some((a) => a.shown === "id1"));
 	assert.ok(sent.some((a) => a.accepted === "id4"));
+	// Host 暂停后发送空快照，客户端必须撤下建议并停止拦截采纳和拒绝快捷键。
+	await frame("pause", "暂停前");
+	visible("暂停前");
+	ed.focus();
+	const sentBeforePause = sent.length,
+		insertedBeforePause = insertions.length;
+	await frame("", null);
+	visible("");
+	for (const key of ["Tab", "ArrowRight", "Escape"])
+		assert.equal(press(key), false);
+	assert.equal(sent.length, sentBeforePause);
+	assert.equal(insertions.length, insertedBeforePause);
 	// 正常结束限一次，重建后恢复当前状态，不保留旧的可采纳内容。
 	const previous = channel;
 	await act(async () => {
@@ -282,7 +294,7 @@ try {
 					"accepted" in action),
 		);
 	console.log(
-		"PASS T12/T13/T18 editor guards, cache, dismissal, switch and resubscribe",
+		"PASS T12/T13/T18 editor guards, cache, dismissal, paused frame, switch and resubscribe",
 	);
 } finally {
 	await act(async () => root.unmount());
