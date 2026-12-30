@@ -71,8 +71,12 @@ const zh = {
 	failure: "设置未保存，请检查写入权限或重新打开设置。",
 	unavailable: "设置暂不可用。",
 	readOnly: "当前配置只读。",
-	conflict: "旧版续笔已启用，消息预测已暂停。停用旧版后自动重新检查。",
-	unknown: "无法确认旧版状态，请勿同时启用续笔与消息预测。",
+	conflict:
+		"旧版续笔已启用，消息预测已暂停。请在插件管理中停用旧版；新版确认安全后会自动恢复。",
+	unknown:
+		"无法确认旧版续笔是否启用，为避免冲突，消息预测已暂停。请检查 DSH 插件状态并重新打开本页查看；确认旧版未启用后会自动恢复。",
+	statusUnavailable:
+		"暂时无法读取预测状态，无法确认是否已暂停。请重新打开设置核对。",
 	privacy:
 		"默认开启。打开历史会话、重新启用、停止或失败后，即使没有发新消息也可能触发预测。DSH 会将模型可见的上下文和预测指令发送给上次实际使用的模型，可能产生额外费用。上下文可包含系统与项目规则、运行环境、历史消息、推理、摘要、工具记录及附件。主请求结束后 24 小时内，重启后也可能触发，切走会话不会取消已发送的有效请求。缓存命中无保证。DSH 可能读取、转换和上传附件，通过请求扩展附带日志及标识，也可能内部重试或故障切换。关闭上方开关可停止预测，已发出的请求仍可能计费。",
 };
@@ -132,14 +136,26 @@ const en: Record<keyof typeof zh, string> = {
 	unavailable: "Settings are unavailable.",
 	readOnly: "This configuration is read-only.",
 	conflict:
-		"Predictions paused because Quill is enabled. Disabling Quill triggers a new check.",
-	unknown: "Quill status is unknown. Avoid enabling both plugins together.",
+		"Predictions paused because legacy Quill is enabled. Disable legacy Quill in Plugins; Next resumes automatically after confirming it is safe.",
+	unknown:
+		"Predictions paused because legacy Quill status cannot be confirmed, to avoid conflicts. Check DSH plugins and reopen this page; Next resumes automatically once legacy Quill is confirmed disabled.",
+	statusUnavailable:
+		"Unable to read prediction status right now, so it is unclear whether predictions are paused. Reopen Settings to check again.",
 	privacy:
 		"Enabled by default. Opening history, re-enabling, stopping or a failed turn can trigger predictions without a new message. DSH sends model-visible context and prediction instructions to the last model used by the conversation. Extra charges may apply. Context may include system and project rules, environment, messages, reasoning, summaries, tool records and attachments. Restarting within 24 hours of the last main request may trigger predictions. Switching away does not cancel valid requests already sent. Cache hits are not guaranteed. DSH may read, convert and upload attachments, include logs and identifiers via request extensions, retry or fail over. Turn off the switch above to stop predictions. Requests already sent may still incur charges.",
 };
 type Result<T> = Promise<{ ok: true; value: T } | { ok: false }>;
 type Page = { view: "summary" | "page" };
 type T = (key: keyof typeof zh) => string;
+type Status = Availability | "statusUnavailable";
+function statusOf(result: unknown): Status {
+	if (!result || typeof result !== "object") return "statusUnavailable";
+	const { ok, value } = result as { ok?: unknown; value?: unknown };
+	if (ok !== true) return "statusUnavailable";
+	return value === "clear" || value === "conflict" || value === "unknown"
+		? value
+		: "statusUnavailable";
+}
 interface SettingsContext {
 	configForms: { get<T>(id: string): ConfigForm<T> };
 	locale: {
@@ -326,7 +342,7 @@ export function registerSettings(
 		);
 		const [busy, setBusy] = useState(false);
 		const [failed, setFailed] = useState(false);
-		const [status, setStatus] = useState<Availability>();
+		const [status, setStatus] = useState<Status>();
 
 		const [overview, setOverview] = useState<Overview>();
 		const [pending, setPending] = useState<"clear" | "reset">();
@@ -365,14 +381,16 @@ export function registerSettings(
 			let revision = 0;
 			const update = async () => {
 				const ticket = ++revision;
+				let next: Status;
 				try {
 					const service = await mounted;
-					const r = await service?.availability();
-					if (active && ticket === revision)
-						setStatus(r?.ok ? r.value : "unknown");
+					next = service
+						? statusOf(await service.availability())
+						: "statusUnavailable";
 				} catch {
-					if (active && ticket === revision) setStatus("unknown");
+					next = "statusUnavailable";
 				}
+				if (active && ticket === revision) setStatus(next);
 			};
 			void update();
 			window.addEventListener("focus", update);

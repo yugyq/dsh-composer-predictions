@@ -25,6 +25,7 @@ let client,
 	copy,
 	language = "zh",
 	status = "conflict",
+	availabilityMode = "ok",
 	accept = true;
 window.__ModuleLoader__ = {
 	load({ factory }) {
@@ -102,6 +103,11 @@ ctx.provide("connection", {
 				delayed = undefined;
 				return p.promise;
 			}
+			if (availabilityMode === "throw") throw Error("availability failure");
+			if (availabilityMode === "ok-false") return { ok: false };
+			if (availabilityMode === "empty") return undefined;
+			if (availabilityMode === "invalid")
+				return { ok: true, value: "unexpected" };
 			return { ok: true, value: status };
 		},
 	},
@@ -189,6 +195,17 @@ assert.ok(hidden());
 assert.ok(
 	body().includes(copy.zh.conflict) && body().includes(copy.zh.privacy),
 );
+assert.notEqual(copy.zh.conflict, copy.zh.unknown);
+assert.notEqual(copy.en.conflict, copy.en.unknown);
+assert.ok(copy.zh.statusUnavailable && copy.en.statusUnavailable);
+assert.notEqual(copy.zh.statusUnavailable, copy.zh.conflict);
+assert.notEqual(copy.zh.statusUnavailable, copy.zh.unknown);
+assert.notEqual(copy.en.statusUnavailable, copy.en.conflict);
+assert.notEqual(copy.en.statusUnavailable, copy.en.unknown);
+assert.notEqual(copy.zh.statusUnavailable, copy.en.statusUnavailable);
+assert.ok(
+	body().includes(copy.zh.conflict) && !body().includes(copy.zh.unknown),
+);
 assert.equal(select(), null);
 assert.ok(body().includes(copy.zh.unknownCost));
 assert.ok(body().includes("输出截断 0"));
@@ -269,6 +286,7 @@ delayed = late;
 const focus = () =>
 	act(async () => {
 		window.dispatchEvent(new window.Event("focus"));
+		await new Promise((resolve) => setTimeout(resolve, 0));
 	});
 await focus();
 assert.equal(delayed, undefined);
@@ -277,10 +295,87 @@ await act(async () => {
 	late.resolve({ ok: true, value: "conflict" });
 });
 assert.ok(!body().includes(copy.en.conflict));
+language = "zh";
+status = "unknown";
+form = {
+	...form,
+	state: {
+		...form.state,
+		revision: form.state.revision + 1,
+	},
+};
+await render();
+assert.ok(
+	body().includes(copy.zh.unknown) && !body().includes(copy.zh.conflict),
+);
+assert.equal(document.querySelector(".cp-notice").textContent, copy.zh.unknown);
+const noticeText = () => {
+	const statusValues = new Set([
+		copy.zh.conflict,
+		copy.zh.unknown,
+		copy.zh.statusUnavailable,
+		copy.en.conflict,
+		copy.en.unknown,
+		copy.en.statusUnavailable,
+	]);
+	return (
+		[...document.querySelectorAll(".cp-notice")]
+			.map((node) => node.textContent)
+			.find((text) => statusValues.has(text)) ?? null
+	);
+};
+const writesBeforeQueries = writes.length;
+const commandsBeforeQueries = commands.length;
+status = "clear";
+availabilityMode = "throw";
+await focus();
+assert.equal(noticeText(), copy.zh.statusUnavailable);
+assert.ok(!body().includes(copy.zh.conflict));
+assert.ok(!body().includes(copy.zh.unknown));
+assert.ok(!body().includes("消息预测已暂停"));
+assert.equal(input().checked, true);
+assert.equal(writes.length, writesBeforeQueries);
+assert.equal(commands.length, commandsBeforeQueries);
+for (const mode of ["ok-false", "empty", "invalid"]) {
+	availabilityMode = mode;
+	await focus();
+	assert.equal(noticeText(), copy.zh.statusUnavailable, mode);
+}
+availabilityMode = "ok";
+status = "clear";
+await focus();
+assert.equal(noticeText(), null);
+status = "conflict";
+await focus();
+assert.equal(noticeText(), copy.zh.conflict);
+availabilityMode = "throw";
+await focus();
+assert.equal(noticeText(), copy.zh.statusUnavailable);
+availabilityMode = "ok";
+status = "unknown";
+await focus();
+assert.equal(noticeText(), copy.zh.unknown);
+language = "en";
+status = "clear";
+await render();
+availabilityMode = "throw";
+await focus();
+assert.equal(noticeText(), copy.en.statusUnavailable);
+assert.ok(!body().includes(copy.zh.statusUnavailable));
+for (const recovery of ["clear", "conflict", "unknown", "clear"]) {
+	availabilityMode = "ok";
+	status = recovery;
+	await focus();
+	assert.equal(
+		noticeText(),
+		recovery === "clear" ? null : copy.en[recovery],
+		recovery,
+	);
+}
 await act(async () => root.unmount());
 assert.equal(listeners.size, 0);
 await ctx.fiber.dispose();
 window.close();
 console.log(
-	"PASS settings: zh/en, conflict, revision, no model catalog, coverage, failed write, read-only",
+	"PASS settings: zh/en, conflict/unknown/query failure, revision, no model catalog, coverage, failed write, read-only",
 );
