@@ -14,6 +14,8 @@
 
 After a DeepSeek Harness reply, Quill Next can suggest a follow-up in gray in the empty composer. Press <kbd>Tab</kbd> to edit it, or start typing your own message. **Accepting a suggestion never sends it.**
 
+[Compare versions](#which-quill-fits-your-workflow) · [Roadmap](#roadmap) · [Feature survey](https://github.com/yugyq/dsh-composer-quill-next/issues/new?template=quill-survey.yml)
+
 ![Illustration of a suggested follow-up becoming an editable draft after pressing Tab.](assets/demo-en.svg)
 
 <details>
@@ -58,6 +60,31 @@ Get-FileHash -Algorithm SHA256 -LiteralPath '.\dsh-composer-quill-next-1.0.0-alp
 | Dismiss this suggestion | <kbd>Esc</kbd> |
 | Undo acceptance | <kbd>Ctrl</kbd> + <kbd>Z</kbd> |
 | Write your own | Type or attach a file. Clear the composer to restore an eligible suggestion. |
+
+## Which Quill fits your workflow?
+
+Try Next if you want a follow-up after a reply. Stay with legacy Quill for draft assistance or manual-only requests. Disable the active plugin before switching.
+
+| Task | [Legacy Quill 0.35.16](https://github.com/yugyq/dsh-composer-quill/blob/v0.35.16/README.md) | Next public alpha.1 |
+| --- | --- | --- |
+| Suggest the next message | Can cycle through alternatives | One suggestion at a time |
+| Work on a draft | Continue or rewrite it | Hides suggestions and does not submit unsent draft text |
+| Reuse an earlier message | Local prefix matching in this conversation | No history completion |
+| Request only on demand | Manual-only mode | Turning off predictions also leaves no single-request control |
+| Choose a model | Separate model available | Reuses the last confirmed main request’s model |
+| Press <kbd>→</kbd> | Cycle when alternatives exist | **Accept into the draft** |
+
+**[What matters most when switching to Next?](https://github.com/yugyq/dsh-composer-quill-next/issues/new?template=quill-survey.yml)** Three single-choice questions and an optional example. Keeping the current focus is an option too. Your GitHub issue will be public. Please omit private conversations.
+
+## Roadmap
+
+| Stage | Question | How we decide |
+| --- | --- | --- |
+| Now · Verify alpha.2 | Does Next pause when legacy status is unknown and distinguish that from a settings query failure? | Test restart, multiple windows, coexistence and rollback on one candidate. Check for duplicate calls and unintended edits. |
+| Next · Assess readiness | What gets sent or billed on history access, model changes and stops? | Verify actual calls against billing, document tested platforms, costs and rollback. |
+| Research · Legacy features | What prevents a switch? | Use concrete tasks and migration impact to select one small trial or keep the current focus. |
+
+No retirement date has been set for legacy Quill. Sending unsent drafts to a model would require separate privacy and consent review. Survey options are not delivery commitments.
 
 ## FAQ
 
