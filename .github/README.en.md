@@ -2,13 +2,14 @@
 
 <p align="center">
   <a href="https://github.com/yugyq/dsh-composer-quill-next/releases/tag/v1.0.0"><img src="assets/release.svg" alt="Release 1.0.0"></a>
+  <a href="https://www.npmjs.com/package/dsh-composer-quill-next"><img src="https://img.shields.io/npm/v/dsh-composer-quill-next?label=npm&amp;color=cb3837" alt="npm version"></a>
   <a href="https://github.com/yugyq/dsh-composer-quill-next/actions/workflows/rewrite.yml"><img src="https://github.com/yugyq/dsh-composer-quill-next/actions/workflows/rewrite.yml/badge.svg?branch=rewrite" alt="Quill Next CI"></a>
   <a href="../LICENSE"><img src="assets/license.svg" alt="MIT"></a>
   <a href="https://afdian.com/a/yugyq"><img src="assets/afdian.svg" alt="Support Quill Next on Afdian"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/yugyq/dsh-composer-quill-next/releases/tag/v1.0.0"><strong>Downloads</strong></a>　·　<a href="../README.md">User guide</a>　·　<a href="https://github.com/yugyq/dsh-composer-quill-next/issues/new/choose">Report an issue</a>　·　<a href="README.md">简体中文</a>
+  <a href="https://github.com/yugyq/dsh-composer-quill-next/releases/tag/v1.0.0"><strong>Downloads</strong></a>　·　<a href="https://www.npmjs.com/package/dsh-composer-quill-next">npm package</a>　·　<a href="../README.md">User guide</a>　·　<a href="https://github.com/yugyq/dsh-composer-quill-next/issues/new/choose">Report an issue</a>　·　<a href="README.md">简体中文</a>
 </p>
 
 ## Quill Next · Press Tab to draft your next message
