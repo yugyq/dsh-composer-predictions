@@ -1,0 +1,37 @@
+name: 问题报告 · Bug report
+description: 安装、预测、用量或兼容性异常 · Installation, predictions, usage or compatibility
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        内容公开。请用虚构示例，移除密钥、路径、账单和真实对话。[安全问题请私密报告](https://github.com/yugyq/dsh-composer-quill-next/security/advisories/new)。
+        Public report. Use synthetic examples and omit keys, paths, bills and private chats.
+  - type: input
+    id: environment
+    attributes:
+      label: 系统、DSH 与续笔版本 · OS, DSH and Quill Next versions
+      placeholder: Windows 11 / DSH 0.4.1-alpha.1 / Quill Next 1.0.0-alpha.1
+    validations:
+      required: true
+  - type: dropdown
+    id: legacy
+    attributes:
+      label: 旧版续笔状态 · Legacy Quill
+      options:
+        - 未安装或停用 · Absent or disabled
+        - 同时启用 · Enabled alongside Next
+        - 不确定 · Unknown
+  - type: textarea
+    id: steps
+    attributes:
+      label: 操作步骤 · Steps to reproduce
+      description: 涉及重复请求时请说明窗口数和操作顺序。For repeated calls include window count and sequence.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 实际现象和期望结果 · Actual and expected behavior
+    validations:
+      required: true

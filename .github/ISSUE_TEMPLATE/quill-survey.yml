@@ -1,6 +1,7 @@
 name: "旧版功能调研 · Quill feature survey"
 description: "哪项功能影响你换用 Next？ · What matters most when switching to Next?"
 title: "[Quill] "
+labels: [migration]
 body:
   - type: markdown
     attributes:

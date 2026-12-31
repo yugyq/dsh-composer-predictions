@@ -15,7 +15,7 @@
 
 After a DeepSeek Harness reply, Quill Next can suggest a follow-up in gray in the empty composer. Press <kbd>Tab</kbd> to edit it, or start typing your own message. **Accepting a suggestion never sends it.**
 
-[Compare versions](#which-quill-fits-your-workflow) · [Roadmap](#roadmap) · [Feature survey](https://github.com/yugyq/dsh-composer-quill-next/issues/new?template=quill-survey.yml)
+[First run](#first-run-and-rollback) · [Compare versions](#which-quill-fits-your-workflow) · [Roadmap](#roadmap) · [Feature survey](https://github.com/yugyq/dsh-composer-quill-next/issues/new?template=quill-survey.yml)
 
 ![Illustration of a suggested follow-up becoming an editable draft after pressing Tab.](assets/demo-en.svg)
 
@@ -53,6 +53,19 @@ Get-FileHash -Algorithm SHA256 -LiteralPath '.\dsh-composer-quill-next-1.0.0-alp
 
 </details>
 
+## First run and rollback
+
+1. Check **Quill Next → Settings → Predict the next message**. To try predictions, use a new chat without private data. Both the chat and the prediction may incur charges.
+2. Try “Suggest three fields for a product list. Wait for my confirmation before giving two example rows.” Leave the composer empty after the reply. If a suggestion appears, press **Tab** and check that it remains an unsent draft. **Ctrl+Z** undoes acceptance.
+3. **No suggestion?** Clear text, quotes and attachments after saving your draft. Confirm legacy Quill is disabled. The model can also return no suggestion. See **Usage and cost details** before retrying. Missing prices do not mean free calls.
+
+<details>
+<summary>Switch back to legacy Quill</summary>
+
+Turn predictions off, let active requests finish and disable Next. Save drafts and note any local files you still need to attach. Fully quit and reopen DSH, then enable only legacy Quill. Check drafts and reattach missing files. No need to delete either plugin’s data.
+
+</details>
+
 ## Keyboard controls
 
 | Action | Control |
@@ -78,6 +91,10 @@ Try Next if you want a follow-up after a reply. Stay with legacy Quill for draft
 **[What matters most when switching to Next?](https://github.com/yugyq/dsh-composer-quill-next/issues/new?template=quill-survey.yml)** Three single-choice questions and an optional example. Keeping the current focus is an option too. Your GitHub issue will be public. Please omit private conversations.
 
 ## Roadmap
+
+[Track alpha.2 checks](https://github.com/yugyq/dsh-composer-quill-next/milestone/1) · [Changelog](../CHANGELOG.md) · [Contribute](../CONTRIBUTING.md) · [Report a vulnerability privately](../SECURITY.md)
+
+**Public download: alpha.1.** The unreleased alpha.2 candidate passed single-window restart and legacy rollback checks on Windows with DSH 0.4.1-alpha.1. A separate, limited API replay used synthetic conversations and filtered context. Multiple windows, online installation and billing reconciliation remain open.
 
 | Stage | Question | How we decide |
 | --- | --- | --- |

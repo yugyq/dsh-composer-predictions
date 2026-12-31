@@ -15,7 +15,7 @@
 
 DeepSeek Harness 回复后，续笔会根据对话，在空输入框里用灰字给出下一条消息的建议。按 <kbd>Tab</kbd> 采纳，或直接打字写自己的回复。**采纳不会自动发送。**
 
-[旧版对比](#旧版和-next-怎么选) · [开发计划](#开发计划) · [旧版功能调研](https://github.com/yugyq/dsh-composer-quill-next/issues/new?template=quill-survey.yml)
+[首次试用](#第一次试用与回退) · [旧版对比](#旧版和-next-怎么选) · [开发计划](#开发计划) · [旧版功能调研](https://github.com/yugyq/dsh-composer-quill-next/issues/new?template=quill-survey.yml)
 
 ![交互示意：按 Tab 将灰色建议「下一步请补充验收计划和回退步骤。」填入草稿，等待编辑或发送。](assets/demo-zh.svg)
 
@@ -53,6 +53,19 @@ Get-FileHash -Algorithm SHA256 -LiteralPath '.\dsh-composer-quill-next-1.0.0-alp
 
 </details>
 
+## 第一次试用与回退
+
+1. 在「Quill Next · 续笔 → 设置」确认「自动预测下一条消息」已开启。新建不含私人信息的会话。主对话和预测都可能计费。
+2. 试着发送「请列出商品清单的三个字段，等我确认后再给两行示例。」回复结束后保持输入框为空。看到灰字时按 **Tab**，确认文字留在草稿中且没有发送，再按 **Ctrl+Z** 撤销。
+3. **没有灰字？** 先保存草稿，再检查输入框是否有文字、引用或附件，并确认旧版已停用。模型也可能主动留空。再次尝试前可查看「用量与费用明细」，费用未知也可能已计费。
+
+<details>
+<summary>想切回旧版续笔？</summary>
+
+关闭自动预测，等进行中的请求结束，停用 Next。保存草稿，记下尚未发送的本地附件。完全退出并重新打开 DSH，只启用旧版。核对草稿，重新添加缺失的附件。两版的数据都可以保留。
+
+</details>
+
 ## 键盘操作
 
 | 想做什么 | 怎么做 |
@@ -78,6 +91,10 @@ Get-FileHash -Algorithm SHA256 -LiteralPath '.\dsh-composer-quill-next-1.0.0-alp
 **[哪一项最影响你换用 Next？](https://github.com/yugyq/dsh-composer-quill-next/issues/new?template=quill-survey.yml)** 三个单选，场景说明选填。也欢迎选「保持现状」。回答会以 GitHub Issue 公开，请勿粘贴真实对话。
 
 ## 开发计划
+
+[跟踪 alpha.2 验收](https://github.com/yugyq/dsh-composer-quill-next/milestone/1) · [更新记录](../CHANGELOG.md) · [参与贡献](../CONTRIBUTING.md) · [私密报告漏洞](../SECURITY.md)
+
+**公开下载仍为 alpha.1。** 未发布的 alpha.2 候选包已在 Windows、DSH 0.4.1-alpha.1 上完成单窗口重启与旧版回退检查。小规模真实模型试验使用合成对话并过滤了上下文。多窗口、在线安装和账单核对仍待验证。
 
 | 阶段 | 要解决的问题 | 完成标准 |
 | --- | --- | --- |

@@ -1,0 +1,19 @@
+# 更新记录 · Changelog
+
+[下载预发布版 · Releases](https://github.com/yugyq/dsh-composer-quill-next/releases) · [候选验收 · Milestone](https://github.com/yugyq/dsh-composer-quill-next/milestone/1)
+
+## 未发布 · Unreleased
+
+- 无法确认旧版续笔是否启用时，Next 暂停预测。设置页会区分后台暂停与读取状态失败。公开的 alpha.1 仍需手动确认旧版已停用。
+- Next pauses when it cannot verify legacy Quill status. Settings distinguish a paused host from a failed status query. On alpha.1, check that legacy Quill is disabled yourself.
+
+[查看与 alpha.1 的差异 · Compare](https://github.com/yugyq/dsh-composer-quill-next/compare/v1.0.0-alpha.1...rewrite)
+
+## [v1.0.0-alpha.1](https://github.com/yugyq/dsh-composer-quill-next/releases/tag/v1.0.0-alpha.1) · 预发布 / Prerelease
+
+- 在空输入框显示下一条消息建议。Tab 或 → 将建议填入草稿，Esc 拒绝。是否发送由你决定。
+- 自动预测默认开启。打开历史会话也可能发起额外收费请求。启用前阅读[数据与费用说明](README.zh.md#启用前须知)。
+- 独立安装，保留旧版设置和统计。切换前先停用另一版。
+- Suggestions appear in the empty composer. Tab or → fills the draft, Esc dismisses. You decide when to send.
+- Automatic predictions are enabled by default. Opening history can incur charges. Review [data and costs](README.md#before-enabling).
+- Installs separately and leaves legacy settings and statistics in place. Disable the other plugin before switching.
