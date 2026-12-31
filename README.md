@@ -17,6 +17,8 @@ To switch back, turn predictions off, let pending tasks finish, disable Next, sa
 
 ## Before enabling
 
+**Prediction quality depends heavily on the model.** Next pairs a relatively open-ended instruction with potentially long conversation history. The model has to track which constraints still apply. Provider cache hits can reduce input cost, but a prediction is still a separate request. [How it works, costs and privacy](https://github.com/yugyq/dsh-composer-quill-next/blob/rewrite/docs/prediction.md)
+
 **Fresh installation.** Quill Next starts with its own settings and statistics. It does not import other plugins’ data. Leaving a conversation may allow an already sent request to finish, incur charges and cache a suggestion.
 
 Predictions are on by default. Opening an old conversation, restoring a window, restarting, re-enabling predictions, or stopping a task can send existing context to the model and incur charges without a new message. Normal completion can trigger immediately. Other eligible states require 500 ms of continuous availability. Visiting several conversations can trigger separate calls. DSH may retry or fail over, and cancelled requests can still incur charges.
