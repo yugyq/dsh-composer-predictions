@@ -1,14 +1,14 @@
 ![Quill Next · 续笔](assets/banner.svg)
 
 <p align="center">
-  <a href="https://github.com/yugyq/dsh-composer-quill-next/releases"><img src="assets/release.svg" alt="Release 1.0.0"></a>
+  <a href="https://github.com/yugyq/dsh-composer-quill-next/releases/tag/v1.0.0"><img src="assets/release.svg" alt="Release 1.0.0"></a>
   <a href="https://github.com/yugyq/dsh-composer-quill-next/actions/workflows/rewrite.yml"><img src="https://github.com/yugyq/dsh-composer-quill-next/actions/workflows/rewrite.yml/badge.svg?branch=rewrite" alt="Quill Next CI"></a>
   <a href="../LICENSE"><img src="assets/license.svg" alt="MIT"></a>
   <a href="https://afdian.com/a/yugyq"><img src="assets/afdian.svg" alt="Support Quill Next on Afdian"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/yugyq/dsh-composer-quill-next/releases"><strong>Downloads</strong></a>　·　<a href="../README.md">User guide</a>　·　<a href="https://github.com/yugyq/dsh-composer-quill-next/issues/new/choose">Report an issue</a>　·　<a href="README.md">简体中文</a>
+  <a href="https://github.com/yugyq/dsh-composer-quill-next/releases/tag/v1.0.0"><strong>Downloads</strong></a>　·　<a href="../README.md">User guide</a>　·　<a href="https://github.com/yugyq/dsh-composer-quill-next/issues/new/choose">Report an issue</a>　·　<a href="README.md">简体中文</a>
 </p>
 
 ## Quill Next · Press Tab to draft your next message
@@ -36,8 +36,8 @@ Windows 11 · DSH 0.4.1-alpha.1 · Quill Next alpha.1. These screenshots use a l
 ## Installation
 
 1. **Disable legacy Quill first.** Settings and statistics stay separate. Next pauses when it cannot verify legacy status.
-2. Download `dsh-composer-quill-next-1.0.0.tgz` and `SHA256SUMS` from [v1.0.0](https://github.com/yugyq/dsh-composer-quill-next/releases). Verify the checksum. Source archives omit the compiled plugin.
-3. In DSH, open **Plugins → Add plugin**, paste the full path of the verified `.tgz` without quotes, and install. Confirm the name and version before enabling. Keep the package. Dependencies may require network access.
+2. In **Plugins → Add plugin**, enter `dsh-composer-quill-next@1.0.0` ([npm](https://www.npmjs.com/package/dsh-composer-quill-next/v/1.0.0)). Install, check the name and version, then enable.
+3. If the registry is unavailable, download `dsh-composer-quill-next-1.0.0.tgz` and `SHA256SUMS` from [v1.0.0](https://github.com/yugyq/dsh-composer-quill-next/releases/tag/v1.0.0). Verify the checksum and paste the full path without quotes instead of the package name. Keep the file. Source archives omit the compiled plugin.
 
 <details>
 <summary>Verify on Windows</summary>
@@ -47,6 +47,8 @@ Run this in PowerShell in the download directory. Compare the hash against the r
 ```powershell
 Get-FileHash -Algorithm SHA256 -LiteralPath '.\dsh-composer-quill-next-1.0.0.tgz'
 ```
+
+SHA-256 · `1b0407a6da7d690a8e9b05995ebf5105443fa6cfa3cdc870cd4eb102ab00efba`
 
 </details>
 
@@ -95,7 +97,7 @@ Try Next if you want a follow-up after a reply. Stay with legacy Quill for draft
 
 | Stage | Question | How we decide |
 | --- | --- | --- |
-| Now · 1.0.0 | Can users switch safely? | Check installation, restarts, multiple clients and rollback on the same package. |
+| Now · 1.0.0 | Can users switch safely? | Verified installation, restart, two clients and rollback on Windows DSH 0.4.1-alpha.1 with the same package. |
 | Next · Assess readiness | What gets sent or billed on history access, model changes and stops? | Verify actual calls against billing, document tested platforms, costs and rollback. |
 | Research · Legacy features | What prevents a switch? | Use concrete tasks and migration impact to select one small trial or keep the current focus. |
 
