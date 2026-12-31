@@ -4,6 +4,7 @@
   <a href="https://github.com/yugyq/dsh-composer-quill-next/releases/tag/v1.0.0-alpha.1"><img src="assets/release.svg" alt="Preview alpha.1"></a>
   <a href="https://github.com/yugyq/dsh-composer-quill-next/actions/workflows/rewrite.yml"><img src="https://github.com/yugyq/dsh-composer-quill-next/actions/workflows/rewrite.yml/badge.svg?branch=rewrite" alt="Quill Next CI"></a>
   <a href="../LICENSE"><img src="assets/license.svg" alt="MIT"></a>
+  <a href="https://afdian.com/a/yugyq"><img src="assets/afdian.svg" alt="Support Quill Next on Afdian"></a>
 </p>
 
 <p align="center">
@@ -110,5 +111,11 @@ The development branch pauses predictions when legacy status is unknown. It dist
 </details>
 
 [Report an issue](https://github.com/yugyq/dsh-composer-quill-next/issues/new/choose) with DSH and plugin versions, steps and a sanitized example. Keep keys, private conversations and billing details out of public reports.
+
+## Support Quill Next
+
+I'm yugyq, the developer of Quill Next. My Afdian page is [https://afdian.com/a/yugyq](https://afdian.com/a/yugyq).
+
+If Quill Next saves you some typing, you can help cover AI development tools, model testing and DSH compatibility work. Sponsorship is optional. Quill Next is free and open source, with all features available to everyone. Feedback and bug reports are welcome too.
 
 [Integration tests](../integration/README.md) · [Evaluation](../evaluation/README.md) · [Candidate checks](../RELEASE.md) · [MIT license](../LICENSE)

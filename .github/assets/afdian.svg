@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="94" height="22" viewBox="0 0 94 22" role="img" aria-label="Afdian">
+  <rect width="94" height="22" rx="5" fill="#6547ba"/>
+  <path fill="#344154" d="M5 0H28V22H5Q0 22 0 17V5Q0 0 5 0"/>
+  <path fill="#75eed4" d="M14 18 7.8 12C3 7 10 2 14 7 18 2 25 7 20.2 12Z"/>
+  <text x="61" y="15" text-anchor="middle" font-family="Verdana,Arial,sans-serif" font-size="12" fill="white">Afdian</text>
+</svg>
