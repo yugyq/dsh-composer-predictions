@@ -16,7 +16,7 @@
 
 After a DeepSeek Harness reply, Quill Next can suggest a follow-up in gray in the empty composer. Press <kbd>Tab</kbd> to edit it, or start typing your own message. **Accepting a suggestion never sends it.**
 
-[First run](#first-run-and-rollback) · [Compare versions](#which-quill-fits-your-workflow) · [Roadmap](#roadmap) · [Feature survey](https://github.com/yugyq/dsh-composer-quill-next/issues/new?template=quill-survey.yml)
+[First run](#first-run-and-rollback) · [How it works](#how-predictions-work) · [Compare versions](#which-quill-fits-your-workflow) · [Roadmap](#roadmap) · [Feature survey](https://github.com/yugyq/dsh-composer-quill-next/issues/new?template=quill-survey.yml)
 
 ![Illustration of a suggested follow-up becoming an editable draft after pressing Tab.](assets/demo-en.svg)
 
@@ -65,6 +65,14 @@ SHA-256 · `1b0407a6da7d690a8e9b05995ebf5105443fa6cfa3cdc870cd4eb102ab00efba`
 Turn predictions off, let active requests finish and disable Next. Save drafts and note any local files you still need to attach. Fully quit and reopen DSH, then enable only legacy Quill. Check drafts and reattach missing files. No need to delete either plugin’s data.
 
 </details>
+
+## How predictions work
+
+**Model capability matters more in long chats.** Next gives the model a relatively open-ended instruction and the context DSH makes available. The model must decide which earlier constraints still apply and what you have already finished. A weaker model may repeat a completed request or choose an option you never preferred. Check the draft before sending.
+
+Next uses the last eligible main request’s provider, model and reasoning effort for a separate call. A matching prefix can make input cheaper and faster to process. A cache miss can make a long chat expensive. Redisplaying a locally saved suggestion takes no new model call.
+
+[How the model decides](../docs/prediction.md) · [Cache and cost example](../docs/prediction.md#caching-and-costs) · [Privacy and data flow](../docs/prediction.md#privacy-and-data-flow)
 
 ## Keyboard controls
 
