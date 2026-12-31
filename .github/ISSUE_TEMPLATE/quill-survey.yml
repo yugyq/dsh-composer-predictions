@@ -1,0 +1,54 @@
+name: "旧版功能调研 · Quill feature survey"
+description: "哪项功能影响你换用 Next？ · What matters most when switching to Next?"
+title: "[Quill] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请在标题里写下最重要的一项。**提交后会公开显示 GitHub 账号和回答**，请勿粘贴对话、草稿、密钥、路径或账单。只描述操作即可。更新想法时请编辑原 Issue。
+        Name your top priority in the title. **Your account and answers will be public.** Describe actions only. Omit private content and credentials. Edit your original issue to update your answer.
+  - type: dropdown
+    id: experience
+    attributes:
+      label: "用过哪些版本？ · Which have you used?"
+      options:
+        - "只用过旧版 · Legacy only"
+        - "两个都用过 · Both"
+        - "只用过 Next · Next only"
+        - "都没用过 · Neither"
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: "只能选一项，你最需要什么？ · Pick one priority"
+      description: "选实际最需要的，也可以选择维持现状。 · Choose what you need most, including keeping things as they are."
+      options:
+        - "保持现状，专注下一条消息 · Keep the current focus"
+        - "只在我按键时预测 · Manual requests only"
+        - "给续笔单独选模型 · Separate prediction model"
+        - "匹配同一会话发过的话，在本地补齐 · Local history completion"
+        - "用模型接着写半句草稿 · Continue a draft with a model"
+        - "用模型改写整段草稿 · Rewrite a draft"
+        - "一次给出多条备选 · Multiple suggestions"
+        - "自定义快捷键 · Custom shortcuts"
+        - "其他或还不确定 · Other or unsure"
+    validations:
+      required: true
+  - type: dropdown
+    id: impact
+    attributes:
+      label: "这一项对你有多重要？ · How much does this matter?"
+      options:
+        - "缺少它就不会换用 Next · Blocks my switch"
+        - "没有也会使用 Next · Useful but optional"
+        - "现在的功能已够用 · Already satisfied"
+        - "还没决定或不适用 · Unsure or not applicable"
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: "最近一次你想完成什么？ · Describe a recent task"
+      description: "选填。写下使用频率、现在怎么做、哪里不方便。若涉及草稿，也请说明能否接受发给模型。 · Optional. How often, what workaround, and what friction? For drafts, would model processing be acceptable?"
+      placeholder: "例如，每周都要重复同一句检查要求，现在得翻聊天记录再复制。"

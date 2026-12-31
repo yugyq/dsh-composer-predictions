@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="338" viewBox="0 0 860 242" role="img" aria-label="Tab turns the suggestion into an editable draft">
+<rect width="860" height="242" rx="20" fill="#eff5fa"/>
+<g font-family="Segoe UI,Microsoft YaHei,sans-serif">
+<g transform="translate(0 0)">
+<rect x="18" y="18" width="824" height="94" rx="15" fill="white" stroke="#c9d6e5" stroke-width="2"/>
+<text x="42" y="52" font-size="20" font-weight="600" fill="#415b78">Suggestion</text>
+<text x="42" y="90" font-size="26" fill="#65798f">Please add a test plan and rollback steps.</text>
+<rect x="741" y="43" width="76" height="45" rx="9" fill="#eef5fa" stroke="#9eaec0" stroke-width="1.5"/><text x="779" y="74" text-anchor="middle" fill="#193654" font-size="25" font-weight="600">Tab</text>
+</g>
+<g transform="translate(0 111)">
+<rect x="18" y="18" width="824" height="94" rx="15" fill="white" stroke="#36a896" stroke-width="2"/>
+<text x="42" y="52" font-size="20" font-weight="600" fill="#007365">Draft · unsent</text>
+<text x="42" y="90" font-size="26" fill="#0d263e">Please add a test plan and rollback steps.<tspan fill="#16826e">▏</tspan></text><circle cx="785" cy="66" r="25" fill="#116c64"/><path d="M785 78V54m-10 10 10-10 10 10" fill="none" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g></svg>

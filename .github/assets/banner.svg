@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 286" width="1200" height="286" role="img" aria-labelledby="title">
+<title id="title">Quill Next · 续笔 — DeepSeek Harness</title>
+<defs>
+ <linearGradient id="ink" x2="1" y2=".45"><stop stop-color="#0e1b34"/><stop offset=".65" stop-color="#122b49"/><stop offset="1" stop-color="#10515c"/></linearGradient>
+ <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.3" fill="#95e7da" opacity=".2"/></pattern>
+</defs>
+<rect width="1200" height="286" rx="24" fill="url(#ink)"/>
+<rect x="670" y="12" width="516" height="262" fill="url(#grid)"/>
+<g fill="none" stroke="#72efd2">
+<path opacity="0.12" d="M552 286 C762 266 835 14 1200 26"/>
+<path opacity="0.145" d="M569 286 C770 257 846 35 1200 41"/>
+<path opacity="0.16999999999999998" d="M586 286 C778 248 857 56 1200 56"/>
+<path opacity="0.195" d="M603 286 C786 239 868 77 1200 71"/>
+<path opacity="0.22" d="M620 286 C794 230 879 98 1200 86"/>
+<path opacity="0.245" d="M637 286 C802 221 890 119 1200 101"/>
+<path opacity="0.27" d="M654 286 C810 212 901 140 1200 116"/>
+<path opacity="0.29500000000000004" d="M671 286 C818 203 912 161 1200 131"/>
+<path opacity="0.32" d="M688 286 C826 194 923 182 1200 146"/>
+<path opacity="0.345" d="M705 286 C834 185 934 203 1200 161"/>
+<path opacity="0.37" d="M722 286 C842 176 945 224 1200 176"/>
+<path opacity="0.395" d="M739 286 C850 167 956 245 1200 191"/>
+</g>
+<g transform="translate(64 71) scale(1.44)"><g fill="none" stroke-linecap="round">
+<path fill="#72efd2" d="M17 75Q20 38 46 23Q61 13 92 8L85 30L68 40L82 37Q78 49 69 58L48 64L61 65Q48 78 25 78L74 23Q42 47 17 75Z"/>
+<path stroke="#c7fff0" stroke-width="5" d="M11 91Q31 59 60 37"/>
+</g></g>
+<g font-family="Segoe UI,Arial,sans-serif">
+<text x="238" y="150" font-size="82" font-weight="700" letter-spacing="-3" fill="white">Quill <tspan fill="#75eed4">Next</tspan></text>
+<text x="244" y="201" font-size="21" font-weight="600" letter-spacing="5" fill="#c3d6ec">DEEPSEEK HARNESS</text>
+<g transform="translate(876 82) rotate(-8 96 60)">
+<rect y="10" width="192" height="118" rx="22" fill="#73c6be"/>
+<rect width="192" height="118" rx="22" fill="#e0fff7" stroke="#fff" stroke-width="3"/>
+<text x="24" y="80" font-size="49" font-weight="600" fill="#102f44">Tab</text>
+<path d="M126 62h32m-12-12 12 12-12 12m20-24v24" fill="none" stroke="#102f44" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</g></g>
+</svg>
