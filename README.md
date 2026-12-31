@@ -4,12 +4,12 @@
 
 Quill Next suggests one follow-up in the empty DeepSeek Harness composer. Tab fills your draft. You decide when to send.
 
-**Predictions are enabled by default and may incur charges, even when opening history.** Disable legacy Quill before switching. Version 1.0.0-alpha.1 may still predict if it cannot determine legacy status. Disable predictions before a quiz to avoid seeing answers.
+**Predictions are enabled by default and may incur charges, even when opening history.** Disable legacy Quill before switching. Version 1.0.0 pauses if legacy status is unclear. Next is still evolving and lacks partial draft completion, rewriting and manual requests. Disable predictions before a quiz to avoid seeing answers.
 
 ## Installation
 
 1. Check [GitHub Releases](https://github.com/yugyq/dsh-composer-quill-next/releases) for published versions. Download the matching `.tgz` and `SHA256SUMS`. Source archives omit compiled files. Keep the package in a permanent folder.
-2. In PowerShell, run `Get-FileHash -Algorithm SHA256 -LiteralPath '.\dsh-composer-quill-next-1.0.0-alpha.1.tgz'` using the actual filename. Stop if the digest differs.
+2. In PowerShell, run `Get-FileHash -Algorithm SHA256 -LiteralPath '.\dsh-composer-quill-next-1.0.0.tgz'` using the actual filename. Stop if the digest differs.
 3. In DSH **Plugins → Add plugin**, paste the full path without quotes. Install, check the package and version, then enable. Local tarballs may still need network access for dependencies.
 4. Only use the npm name `dsh-composer-quill-next` after the release notes confirm npm availability. For an exact version use `dsh-composer-quill-next@<version>`. In the plugin market check the author, repository and version before installing. If absent, use the verified local package.
 

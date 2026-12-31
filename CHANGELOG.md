@@ -1,13 +1,16 @@
 # 更新记录 · Changelog
 
-[下载预发布版 · Releases](https://github.com/yugyq/dsh-composer-quill-next/releases) · [候选验收 · Milestone](https://github.com/yugyq/dsh-composer-quill-next/milestone/1)
+[下载发布包 · Releases](https://github.com/yugyq/dsh-composer-quill-next/releases) · [候选验收 · Milestone](https://github.com/yugyq/dsh-composer-quill-next/milestone/1)
 
-## 未发布 · Unreleased
+## v1.0.0
+
+- 首个正式版。仅在空输入框建议下一条消息，仍在开发。需要补写、改写、多候选或仅手动请求时，建议继续使用旧版。
+- First stable version. Next suggests a single follow-up in an empty composer. Keep legacy Quill for partial drafts, rewriting, multiple suggestions or manual requests.
 
 - 无法确认旧版续笔是否启用时，Next 暂停预测。设置页会区分后台暂停与读取状态失败。公开的 alpha.1 仍需手动确认旧版已停用。
 - Next pauses when it cannot verify legacy Quill status. Settings distinguish a paused host from a failed status query. On alpha.1, check that legacy Quill is disabled yourself.
 
-[查看与 alpha.1 的差异 · Compare](https://github.com/yugyq/dsh-composer-quill-next/compare/v1.0.0-alpha.1...rewrite)
+[查看与 alpha.1 的差异 · Compare](https://github.com/yugyq/dsh-composer-quill-next/compare/v1.0.0-alpha.1...v1.0.0)
 
 ## [v1.0.0-alpha.1](https://github.com/yugyq/dsh-composer-quill-next/releases/tag/v1.0.0-alpha.1) · 预发布 / Prerelease
 

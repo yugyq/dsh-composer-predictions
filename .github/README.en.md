@@ -1,14 +1,14 @@
 ![Quill Next · 续笔](assets/banner.svg)
 
 <p align="center">
-  <a href="https://github.com/yugyq/dsh-composer-quill-next/releases/tag/v1.0.0-alpha.1"><img src="assets/release.svg" alt="Preview alpha.1"></a>
+  <a href="https://github.com/yugyq/dsh-composer-quill-next/releases"><img src="assets/release.svg" alt="Release 1.0.0"></a>
   <a href="https://github.com/yugyq/dsh-composer-quill-next/actions/workflows/rewrite.yml"><img src="https://github.com/yugyq/dsh-composer-quill-next/actions/workflows/rewrite.yml/badge.svg?branch=rewrite" alt="Quill Next CI"></a>
   <a href="../LICENSE"><img src="assets/license.svg" alt="MIT"></a>
   <a href="https://afdian.com/a/yugyq"><img src="assets/afdian.svg" alt="Support Quill Next on Afdian"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/yugyq/dsh-composer-quill-next/releases/tag/v1.0.0-alpha.1"><strong>Download preview</strong></a>　·　<a href="../README.md">User guide</a>　·　<a href="https://github.com/yugyq/dsh-composer-quill-next/issues/new/choose">Report an issue</a>　·　<a href="README.md">简体中文</a>
+  <a href="https://github.com/yugyq/dsh-composer-quill-next/releases"><strong>Downloads</strong></a>　·　<a href="../README.md">User guide</a>　·　<a href="https://github.com/yugyq/dsh-composer-quill-next/issues/new/choose">Report an issue</a>　·　<a href="README.md">简体中文</a>
 </p>
 
 ## Quill Next · Press Tab to draft your next message
@@ -33,10 +33,10 @@ Windows 11 · DSH 0.4.1-alpha.1 · Quill Next alpha.1. These screenshots use a l
 > [!IMPORTANT]
 > **Predictions are on by default and can cost extra.** Even opening history may send model-visible context and attachments to a provider. Turn off **Predict the next message** in Settings to stop predictions. [Data and costs](../README.md#before-enabling)
 
-## Try the preview
+## Installation
 
-1. **Disable legacy Quill first.** The public alpha.1 may still predict when it cannot verify legacy status. Settings and statistics are not migrated.
-2. Download `dsh-composer-quill-next-1.0.0-alpha.1.tgz` and `SHA256SUMS` from [v1.0.0-alpha.1](https://github.com/yugyq/dsh-composer-quill-next/releases/tag/v1.0.0-alpha.1). Verify the checksum. Source archives omit the compiled plugin.
+1. **Disable legacy Quill first.** Settings and statistics stay separate. Next pauses when it cannot verify legacy status.
+2. Download `dsh-composer-quill-next-1.0.0.tgz` and `SHA256SUMS` from [v1.0.0](https://github.com/yugyq/dsh-composer-quill-next/releases). Verify the checksum. Source archives omit the compiled plugin.
 3. In DSH, open **Plugins → Add plugin**, paste the full path of the verified `.tgz` without quotes, and install. Confirm the name and version before enabling. Keep the package. Dependencies may require network access.
 
 <details>
@@ -45,11 +45,8 @@ Windows 11 · DSH 0.4.1-alpha.1 · Quill Next alpha.1. These screenshots use a l
 Run this in PowerShell in the download directory. Compare the hash against the release checksum, ignoring case. Do not install if they differ.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath '.\dsh-composer-quill-next-1.0.0-alpha.1.tgz'
+Get-FileHash -Algorithm SHA256 -LiteralPath '.\dsh-composer-quill-next-1.0.0.tgz'
 ```
-
-**SHA-256 · v1.0.0-alpha.1**<br>
-`570eeca068fe7bc6ee7b2639ef793cb50af92d0a0c59fd7191a6d5243a7583bd`
 
 </details>
 
@@ -79,7 +76,7 @@ Turn predictions off, let active requests finish and disable Next. Save drafts a
 
 Try Next if you want a follow-up after a reply. Stay with legacy Quill for draft assistance or manual-only requests. Disable the active plugin before switching.
 
-| Task | [Legacy Quill 0.35.16](https://github.com/yugyq/dsh-composer-quill/blob/v0.35.16/README.md) | Next public alpha.1 |
+| Task | [Legacy Quill 0.35.16](https://github.com/yugyq/dsh-composer-quill/blob/v0.35.16/README.md) | Next 1.0.0 |
 | --- | --- | --- |
 | Suggest the next message | Can cycle through alternatives | One suggestion at a time |
 | Work on a draft | Continue or rewrite it | Hides suggestions and does not submit unsent draft text |
@@ -92,13 +89,13 @@ Try Next if you want a follow-up after a reply. Stay with legacy Quill for draft
 
 ## Roadmap
 
-[Track alpha.2 checks](https://github.com/yugyq/dsh-composer-quill-next/milestone/1) · [Changelog](../CHANGELOG.md) · [Contribute](../CONTRIBUTING.md) · [Report a vulnerability privately](../SECURITY.md)
+[Changelog](../CHANGELOG.md) · [Contribute](../CONTRIBUTING.md) · [Report a vulnerability privately](../SECURITY.md)
 
-**Public download: alpha.1.** The unreleased alpha.2 candidate passed single-window restart and legacy rollback checks on Windows with DSH 0.4.1-alpha.1. A separate, limited API replay used synthetic conversations and filtered context. Multiple windows, online installation and billing reconciliation remain open.
+**Next is still in development.** Version 1.0.0 focuses on empty-composer suggestions. Legacy features are still missing. Billing varies by provider.
 
 | Stage | Question | How we decide |
 | --- | --- | --- |
-| Now · Verify alpha.2 | Does Next pause when legacy status is unknown and distinguish that from a settings query failure? | Test restart, multiple windows, coexistence and rollback on one candidate. Check for duplicate calls and unintended edits. |
+| Now · 1.0.0 | Can users switch safely? | Check installation, restarts, multiple clients and rollback on the same package. |
 | Next · Assess readiness | What gets sent or billed on history access, model changes and stops? | Verify actual calls against billing, document tested platforms, costs and rollback. |
 | Research · Legacy features | What prevents a switch? | Use concrete tasks and migration impact to select one small trial or keep the current focus. |
 
@@ -121,9 +118,9 @@ In DSH, open Quill Next settings and disable **Predict the next message**. Switc
 </details>
 
 <details>
-<summary>What changed on the development branch?</summary>
+<summary>What changed since alpha.1?</summary>
 
-The development branch pauses predictions when legacy status is unknown. It distinguishes a confirmed pause from a settings page that cannot read status. These protections are not in the public alpha.1 preview.
+Version 1.0.0 pauses predictions when legacy status is unknown. Settings distinguish a confirmed pause from a failed status query.
 
 </details>
 
