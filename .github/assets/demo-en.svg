@@ -10,7 +10,6 @@
 <g transform="translate(0 111)">
 <rect x="18" y="18" width="824" height="94" rx="15" fill="white" stroke="#36a896" stroke-width="2"/>
 <text x="42" y="52" font-size="20" font-weight="600" fill="#007365">Draft · unsent</text>
-<text x="42" y="90" font-size="26" fill="#0d263e">Please add a test plan and rollback steps.</text>
-<path d="M525 64v31" stroke="#16826e" stroke-width="2.5" visibility="hidden"/><circle cx="785" cy="66" r="25" fill="#116c64"/><path d="M785 78V54m-10 10 10-10 10 10" fill="none" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="42" y="90" font-size="26" fill="#0d263e">Please add a test plan and rollback steps.<tspan fill="#16826e">▏</tspan></text><circle cx="785" cy="66" r="25" fill="#116c64"/><path d="M785 78V54m-10 10 10-10 10 10" fill="none" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
 </g></svg>
