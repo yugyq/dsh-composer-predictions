@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-labelledby="title">
+<title id="title">Quill Next · 续笔 — DeepSeek Harness</title>
+<defs>
+ <linearGradient id="ink" x2="1" y2=".45"><stop stop-color="#0e1b34"/><stop offset=".65" stop-color="#122b49"/><stop offset="1" stop-color="#10515c"/></linearGradient>
+ <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.3" fill="#95e7da" opacity=".2"/></pattern>
+</defs>
+
+<rect width="1280" height="640" fill="url(#ink)"/>
+<rect x="660" width="620" height="640" fill="url(#grid)"/>
+<g transform="translate(25 0) scale(1.06 2.24)"><g fill="none" stroke="#72efd2">
+<path opacity="0.12" d="M552 286 C762 266 835 14 1200 26"/>
+<path opacity="0.145" d="M569 286 C770 257 846 35 1200 41"/>
+<path opacity="0.16999999999999998" d="M586 286 C778 248 857 56 1200 56"/>
+<path opacity="0.195" d="M603 286 C786 239 868 77 1200 71"/>
+<path opacity="0.22" d="M620 286 C794 230 879 98 1200 86"/>
+<path opacity="0.245" d="M637 286 C802 221 890 119 1200 101"/>
+<path opacity="0.27" d="M654 286 C810 212 901 140 1200 116"/>
+<path opacity="0.29500000000000004" d="M671 286 C818 203 912 161 1200 131"/>
+<path opacity="0.32" d="M688 286 C826 194 923 182 1200 146"/>
+<path opacity="0.345" d="M705 286 C834 185 934 203 1200 161"/>
+<path opacity="0.37" d="M722 286 C842 176 945 224 1200 176"/>
+<path opacity="0.395" d="M739 286 C850 167 956 245 1200 191"/>
+</g>
+</g>
+<g transform="translate(94 137) scale(1.24)"><g fill="none" stroke-linecap="round">
+<path fill="#72efd2" d="M17 75Q20 38 46 23Q61 13 92 8L85 30L68 40L82 37Q78 49 69 58L48 64L61 65Q48 78 25 78L74 23Q42 47 17 75Z"/>
+<path stroke="#c7fff0" stroke-width="5" d="M11 91Q31 59 60 37"/>
+</g></g>
+
+<g font-family="Segoe UI, Microsoft YaHei, sans-serif" fill="white">
+<text x="112" y="106" font-size="24" letter-spacing="5" font-weight="600" fill="#99f2dd">DEEPSEEK HARNESS</text>
+<text x="241" y="248" font-size="110" font-weight="700" letter-spacing="-4">Quill <tspan fill="#75eed4">Next</tspan></text>
+<text x="107" y="351" font-size="45" font-weight="600">续笔 · 按 Tab，把下一句放进草稿</text>
+<text x="110" y="414" font-size="34" fill="#c3d6ec">Next-message predictions for DeepSeek Harness</text>
+<path d="M112 506h64" stroke="#75eed4" stroke-width="5"/>
+<text x="198" y="515" font-size="24" fill="#c3d6ec">yugyq / dsh-composer-quill-next</text>
+<g transform="translate(889 192) scale(1.25) rotate(-8 96 60)">
+<rect y="10" width="192" height="118" rx="22" fill="#73c6be"/>
+<rect width="192" height="118" rx="22" fill="#e0fff7" stroke="#fff" stroke-width="3"/>
+<text x="24" y="80" font-size="49" font-weight="600" fill="#102f44">Tab</text>
+<path d="M126 62h32m-12-12 12 12-12 12m20-24v24" fill="none" stroke="#102f44" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</g></g>
+</svg>

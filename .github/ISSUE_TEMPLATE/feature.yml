@@ -1,0 +1,23 @@
+name: 功能建议 · Feature request
+description: 描述希望改进的操作 · Suggest a workflow improvement
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请勿粘贴私人对话或密钥。Keep chats and credentials private.
+        [旧版功能调研 · Legacy feature survey](https://github.com/yugyq/dsh-composer-quill-next/issues/new?template=quill-survey.yml)
+  - type: textarea
+    id: context
+    attributes:
+      label: 你想完成什么？ · What are you trying to do?
+      description: 哪一步最费时或最容易出错？Where do you lose time or make mistakes?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 希望续笔怎样帮你？ · How should Quill Next help?
+      description: 可用虚构对话举例。A synthetic example is welcome.
+    validations:
+      required: true
