@@ -1,14 +1,14 @@
 ![Quill Next · 续笔](assets/banner.svg)
 
 <p align="center">
-  <a href="https://github.com/yugyq/dsh-composer-quill-next/releases/tag/v1.0.0-alpha.1"><img src="assets/release.svg" alt="Preview alpha.1"></a>
+  <a href="https://github.com/yugyq/dsh-composer-quill-next/releases"><img src="assets/release.svg" alt="Release 1.0.0"></a>
   <a href="https://github.com/yugyq/dsh-composer-quill-next/actions/workflows/rewrite.yml"><img src="https://github.com/yugyq/dsh-composer-quill-next/actions/workflows/rewrite.yml/badge.svg?branch=rewrite" alt="Quill Next CI"></a>
   <a href="../LICENSE"><img src="assets/license.svg" alt="MIT"></a>
   <a href="https://afdian.com/a/yugyq"><img src="assets/afdian.svg" alt="爱发电 · 支持续笔"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/yugyq/dsh-composer-quill-next/releases/tag/v1.0.0-alpha.1"><strong>下载预发布版</strong></a>　·　<a href="../README.zh.md">完整指南</a>　·　<a href="https://github.com/yugyq/dsh-composer-quill-next/issues/new/choose">反馈问题</a>　·　<a href="README.en.md">English</a>
+  <a href="https://github.com/yugyq/dsh-composer-quill-next/releases"><strong>下载发布包</strong></a>　·　<a href="../README.zh.md">完整指南</a>　·　<a href="https://github.com/yugyq/dsh-composer-quill-next/issues/new/choose">反馈问题</a>　·　<a href="README.en.md">English</a>
 </p>
 
 ## 续笔 · 按 Tab，把下一句放进草稿
@@ -33,10 +33,10 @@ Windows 11 · DSH 0.4.1-alpha.1 · 续笔 alpha.1。演示使用本地模拟回�
 > [!IMPORTANT]
 > **自动预测默认开启，可能额外计费。** 即使只打开历史会话，DSH 也可能将模型可见的上下文和附件发给供应商。可在插件设置中关闭「自动预测下一条消息」。[查看数据范围和费用说明](../README.zh.md#启用前须知)
 
-## 安装试用
+## 安装
 
-1. **先停用旧版续笔。** 公开试用版 `alpha.1` 无法确认旧版状态时仍可能预测。新版不迁移旧版设置或统计。
-2. 在 [v1.0.0-alpha.1 发布页](https://github.com/yugyq/dsh-composer-quill-next/releases/tag/v1.0.0-alpha.1) 下载 `dsh-composer-quill-next-1.0.0-alpha.1.tgz` 和 `SHA256SUMS`，核对摘要。源码压缩包不能直接安装。
+1. **先停用旧版续笔。** 新版不迁移旧版设置和统计，无法确认旧版状态时会暂停预测。
+2. 在 [v1.0.0 发布页](https://github.com/yugyq/dsh-composer-quill-next/releases) 下载 `dsh-composer-quill-next-1.0.0.tgz` 和 `SHA256SUMS`，核对摘要。源码压缩包不能直接安装。
 3. 在 DSH 的 **插件管理 → 添加插件** 中粘贴已核验的 `.tgz` 完整路径（不带引号），点击「安装」。确认插件名和版本后点击「立即启用」。请保留安装包，安装时可能联网下载依赖。
 
 <details>
@@ -45,11 +45,8 @@ Windows 11 · DSH 0.4.1-alpha.1 · 续笔 alpha.1。演示使用本地模拟回�
 在下载目录打开 PowerShell，运行以下命令。对照发布页的 SHA256SUMS，忽略字母大小写。如果摘要不同，请勿安装。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath '.\dsh-composer-quill-next-1.0.0-alpha.1.tgz'
+Get-FileHash -Algorithm SHA256 -LiteralPath '.\dsh-composer-quill-next-1.0.0.tgz'
 ```
-
-**SHA-256 · v1.0.0-alpha.1**<br>
-`570eeca068fe7bc6ee7b2639ef793cb50af92d0a0c59fd7191a6d5243a7583bd`
 
 </details>
 
@@ -79,7 +76,7 @@ Get-FileHash -Algorithm SHA256 -LiteralPath '.\dsh-composer-quill-next-1.0.0-alp
 
 **只想在回复后接着问？** 可以试用 Next。**经常先写半句，或只允许手动请求？** 建议先留在旧版。两者独立安装，切换时先停用正在用的那一个。
 
-| 使用场景 | [旧版 Quill 0.35.16](https://github.com/yugyq/dsh-composer-quill/blob/v0.35.16/README.zh.md) | Next 公开版 alpha.1 |
+| 使用场景 | [旧版 Quill 0.35.16](https://github.com/yugyq/dsh-composer-quill/blob/v0.35.16/README.zh.md) | Next 1.0.0 |
 | --- | --- | --- |
 | 空输入框里的下一句话 | 支持，可切换多条候选 | 一次显示一条 |
 | 已经写了半句 | 可补写、整段改写 | 隐藏建议，不提交未发送的草稿正文 |
@@ -92,13 +89,13 @@ Get-FileHash -Algorithm SHA256 -LiteralPath '.\dsh-composer-quill-next-1.0.0-alp
 
 ## 开发计划
 
-[跟踪 alpha.2 验收](https://github.com/yugyq/dsh-composer-quill-next/milestone/1) · [更新记录](../CHANGELOG.md) · [参与贡献](../CONTRIBUTING.md) · [私密报告漏洞](../SECURITY.md)
+[更新记录](../CHANGELOG.md) · [参与贡献](../CONTRIBUTING.md) · [私密报告漏洞](../SECURITY.md)
 
-**公开下载仍为 alpha.1。** 未发布的 alpha.2 候选包已在 Windows、DSH 0.4.1-alpha.1 上完成单窗口重启与旧版回退检查。小规模真实模型试验使用合成对话并过滤了上下文。多窗口、在线安装和账单核对仍待验证。
+**新版仍在开发，功能尚不完善。** 1.0.0 专注空输入框预测，尚未覆盖旧版的全部功能。费用以供应商账单为准。
 
 | 阶段 | 要解决的问题 | 完成标准 |
 | --- | --- | --- |
-| 现在 · 验收 alpha.2 | 旧版状态不明时暂停预测，设置页区分查询失败与已暂停 | 在同一候选包上检查重启、多窗口、旧版共存及回退。确认不会重复请求或误写草稿 |
+| 当前 · 1.0.0 | 用户能否安全切换？ | 用同一安装包核验安装、重启、双客户端与回退 |
 | 接下来 · 评估能否推荐 | 打开历史会话、切换模型或停止任务会产生哪些请求和费用？ | 核对实际请求和账单，公布实测平台、费用边界与回退步骤 |
 | 调研中 · 旧版能力 | 哪些缺口让人无法迁移？ | 按真实使用场景和迁移影响选一项小范围验证，或继续专注空框预测 |
 
@@ -121,9 +118,9 @@ Get-FileHash -Algorithm SHA256 -LiteralPath '.\dsh-composer-quill-next-1.0.0-alp
 </details>
 
 <details>
-<summary>开发分支和下载版有什么区别？</summary>
+<summary>与 alpha.1 相比有哪些变化？</summary>
 
-开发分支在无法确认旧版状态时会暂停预测，并区分后台暂停和设置页读取失败。这项保护尚未包含在公开的 alpha.1 中。请以发布页提供的版本为准。
+1.0.0 在无法确认旧版状态时暂停预测。设置页会区分后台已暂停和暂时无法读取状态。
 
 </details>
 
