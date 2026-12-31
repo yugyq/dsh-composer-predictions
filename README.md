@@ -2,15 +2,18 @@
 
 [简体中文](README.zh.md)
 
-Quill Next has a published prerelease, v1.0.0-alpha.1. That release does not include the legacy-status unknown protection in this branch; when using alpha.1, still confirm that legacy Quill is disabled. This source branch is an unreleased follow-up fix version and is not a stable release.
+Quill Next suggests one follow-up in the empty DeepSeek Harness composer. Tab fills your draft. You decide when to send.
 
-**Predictions can reveal quiz answers.** To practice without hints, turn off automatic predictions in the plugin settings before starting a quiz. Suggestions are never sent automatically.
+**Predictions are enabled by default and may incur charges, even when opening history.** Disable legacy Quill before switching. Version 1.0.0-alpha.1 may still predict if it cannot determine legacy status. Disable predictions before a quiz to avoid seeing answers.
 
 ## Installation
 
-1. Download the dsh-composer-quill-next .tgz and checksum from [GitHub Releases](https://github.com/yugyq/dsh-composer-quill-next/releases). The published prerelease is v1.0.0-alpha.1; it does not include the legacy-status unknown protection, and the fixes on this branch have not been released as a new version. Source archives omit compiled files.
-2. Compare the published SHA-256 with `Get-FileHash -Algorithm SHA256 -LiteralPath '.\dsh-composer-quill-next-1.0.0-alpha.1.tgz'` in PowerShell, using the actual downloaded filename.
-3. In DSH, use Plugins → Add plugin to select the verified local .tgz. Check the package name and version and review costs before enabling. Avoid enabling multiple suggestion plugins together.
+1. Check [GitHub Releases](https://github.com/yugyq/dsh-composer-quill-next/releases) for published versions. Download the matching `.tgz` and `SHA256SUMS`. Source archives omit compiled files. Keep the package in a permanent folder.
+2. In PowerShell, run `Get-FileHash -Algorithm SHA256 -LiteralPath '.\dsh-composer-quill-next-1.0.0-alpha.1.tgz'` using the actual filename. Stop if the digest differs.
+3. In DSH **Plugins → Add plugin**, paste the full path without quotes. Install, check the package and version, then enable. Local tarballs may still need network access for dependencies.
+4. Only use the npm name `dsh-composer-quill-next` after the release notes confirm npm availability. For an exact version use `dsh-composer-quill-next@<version>`. In the plugin market check the author, repository and version before installing. If absent, use the verified local package.
+
+To switch back, turn predictions off, let pending tasks finish, disable Next, save drafts and note attachments. Restart DSH, enable only legacy Quill and check drafts and attachments. The plugins keep separate settings.
 
 ## Before enabling
 

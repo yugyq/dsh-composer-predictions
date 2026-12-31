@@ -37,7 +37,7 @@ Windows 11 · DSH 0.4.1-alpha.1 · 续笔 alpha.1。演示使用本地模拟回�
 
 1. **先停用旧版续笔。** 公开试用版 `alpha.1` 无法确认旧版状态时仍可能预测。新版不迁移旧版设置或统计。
 2. 在 [v1.0.0-alpha.1 发布页](https://github.com/yugyq/dsh-composer-quill-next/releases/tag/v1.0.0-alpha.1) 下载 `dsh-composer-quill-next-1.0.0-alpha.1.tgz` 和 `SHA256SUMS`，核对摘要。源码压缩包不能直接安装。
-3. 在 DSH 的 **插件管理 → 添加插件** 中选中已核验的 `.tgz`，确认插件名和版本后启用。
+3. 在 DSH 的 **插件管理 → 添加插件** 中粘贴已核验的 `.tgz` 完整路径（不带引号），点击「安装」。确认插件名和版本后点击「立即启用」。请保留安装包，安装时可能联网下载依赖。
 
 <details>
 <summary>如何在 Windows 上核对安装包？</summary>
