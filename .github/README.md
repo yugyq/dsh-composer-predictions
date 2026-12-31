@@ -4,6 +4,7 @@
   <a href="https://github.com/yugyq/dsh-composer-quill-next/releases/tag/v1.0.0-alpha.1"><img src="assets/release.svg" alt="Preview alpha.1"></a>
   <a href="https://github.com/yugyq/dsh-composer-quill-next/actions/workflows/rewrite.yml"><img src="https://github.com/yugyq/dsh-composer-quill-next/actions/workflows/rewrite.yml/badge.svg?branch=rewrite" alt="Quill Next CI"></a>
   <a href="../LICENSE"><img src="assets/license.svg" alt="MIT"></a>
+  <a href="https://afdian.com/a/yugyq"><img src="assets/afdian.svg" alt="爱发电 · 支持续笔"></a>
 </p>
 
 <p align="center">
@@ -110,5 +111,11 @@ Get-FileHash -Algorithm SHA256 -LiteralPath '.\dsh-composer-quill-next-1.0.0-alp
 </details>
 
 [提交反馈](https://github.com/yugyq/dsh-composer-quill-next/issues/new/choose) 时请附上 DSH 和插件版本、操作步骤及脱敏后的现象。请勿公开密钥、私有对话或账单。
+
+## 支持续笔
+
+我是 yugyq，Quill Next 的开发者。这是我的爱发电主页：[https://afdian.com/a/yugyq](https://afdian.com/a/yugyq)。
+
+如果续笔帮你少打了几行字，欢迎自愿赞助。赞助将用于 AI 开发工具、模型测试和 DSH 兼容性维护。续笔免费开源，所有功能都无需赞助。分享使用体验、报告问题也很有帮助。
 
 [集成测试](../integration/README.md) · [预测评估](../evaluation/README.md) · [候选包验收](../RELEASE.md) · [MIT 许可证](../LICENSE)
