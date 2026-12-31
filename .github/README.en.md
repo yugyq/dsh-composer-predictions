@@ -37,7 +37,7 @@ Windows 11 · DSH 0.4.1-alpha.1 · Quill Next alpha.1. These screenshots use a l
 
 1. **Disable legacy Quill first.** The public alpha.1 may still predict when it cannot verify legacy status. Settings and statistics are not migrated.
 2. Download `dsh-composer-quill-next-1.0.0-alpha.1.tgz` and `SHA256SUMS` from [v1.0.0-alpha.1](https://github.com/yugyq/dsh-composer-quill-next/releases/tag/v1.0.0-alpha.1). Verify the checksum. Source archives omit the compiled plugin.
-3. In DSH, open **Plugins → Add plugin**, select the verified `.tgz`, and confirm the name and version before enabling it.
+3. In DSH, open **Plugins → Add plugin**, paste the full path of the verified `.tgz` without quotes, and install. Confirm the name and version before enabling. Keep the package. Dependencies may require network access.
 
 <details>
 <summary>Verify on Windows</summary>

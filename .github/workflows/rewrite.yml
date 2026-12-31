@@ -1,6 +1,7 @@
 name: Quill Next
 
 on:
+  workflow_dispatch:
   pull_request:
     branches: [rewrite]
   push:
@@ -35,6 +36,9 @@ jobs:
       - name: Build once and test the unpacked candidate
         if: github.event_name == 'push'
         run: node scripts/offline.mjs --candidate
+      - name: Rehearse dual distribution without uploading or publishing
+        if: github.event_name == 'workflow_dispatch'
+        run: node scripts/offline.mjs --rehearse-v1
       - name: Preserve the reviewed bytes and build record
         if: github.event_name == 'push'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

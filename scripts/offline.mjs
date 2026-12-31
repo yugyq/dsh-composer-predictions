@@ -13,9 +13,20 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
+import {
+	distributionManifest,
+	marketEntry,
+	target,
+	verifyBundle,
+} from "./distribution.mjs";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const candidate = process.argv.includes("--candidate");
-const ui = candidate || process.argv.includes("--ui");
+const rehearsal = process.argv.includes("--rehearse-v1");
+assert.ok(
+	!(candidate && rehearsal),
+	"A rehearsal cannot produce a CI candidate",
+);
+const ui = rehearsal || candidate || process.argv.includes("--ui");
 function git(...args) {
 	const result = spawnSync("git", args, { cwd: root, encoding: "utf8" });
 	assert.equal(result.status, 0, result.stderr);
@@ -96,9 +107,15 @@ try {
 	]);
 	run("scripts/build.mjs");
 	run("evaluation/check.mjs");
-	const p = JSON.parse(await readFile(join(stage, "package.json"), "utf8"));
+	const manifest = join(stage, "package.json");
+	const source = JSON.parse(await readFile(manifest, "utf8"));
+	const dual = rehearsal || source.version === target;
+	const p = dual
+		? distributionManifest({ ...source, version: target })
+		: source;
+	if (dual) await writeFile(manifest, JSON.stringify(p, null, 2) + "\n");
 	assert.equal(p.name, "dsh-composer-quill-next");
-	assert.equal(p.private, true);
+	assert.equal(source.private, true);
 	assert.equal(p.license, "MIT");
 	assert.match(await readFile(join(stage, "LICENSE"), "utf8"), /MIT License/);
 	for (const target of Object.values(p.exports)) {
@@ -178,39 +195,55 @@ try {
 	if (ui) suites.push("settings", "settings-status", "offline-editor");
 	for (const suite of suites)
 		run("integration/" + suite + ".mjs", [], root, join(unpack, "package"));
+	assert.deepEqual(
+		JSON.parse(await readFile(join(unpack, "package/package.json"), "utf8")),
+		p,
+	);
 	assert.equal(await hash(tarball), digest);
 	console.log("Package verified", files.length, digest);
 	if (candidate) {
 		assert.equal(git("status", "--porcelain"), "", "Build modified sources");
 		assert.equal(git("rev-parse", "HEAD"), commit);
+	}
+	if (candidate || rehearsal) {
 		const name = p.name + "-" + p.version + ".tgz";
 		const tag = "v" + p.version;
-		assert.equal(git("tag", "--list", tag), "", "Existing version tag");
-		const out = join(base, "candidate", commit);
-		await mkdir(join(base, "candidate"), { recursive: true });
+		if (candidate)
+			assert.equal(git("tag", "--list", tag), "", "Existing version tag");
+		const out = rehearsal
+			? join(work, "delivery")
+			: join(base, "candidate", commit);
+		if (candidate) await mkdir(join(base, "candidate"), { recursive: true });
 		await mkdir(out);
 		await copyFile(tarball, join(out, name));
 		assert.equal(await hash(join(out, name)), digest);
 		await writeFile(join(out, "SHA256SUMS"), digest + "  " + name + "\n");
+		const record = {
+			commit: commit ?? git("rev-parse", "HEAD"),
+			version: p.version,
+			npmTag: dual ? p.publishConfig.tag : null,
+			tag,
+			name,
+			sha256: digest,
+			node: process.version,
+			run: process.env.GITHUB_RUN_ID ?? null,
+			attempt: process.env.GITHUB_RUN_ATTEMPT ?? null,
+			origin:
+				candidate && process.env.GITHUB_ACTIONS
+					? "github-actions"
+					: "local-rehearsal",
+		};
 		await writeFile(
 			join(out, "build.json"),
-			JSON.stringify(
-				{
-					commit,
-					tag,
-					name,
-					sha256: digest,
-					node: process.version,
-					run: process.env.GITHUB_RUN_ID ?? null,
-					attempt: process.env.GITHUB_RUN_ATTEMPT ?? null,
-					origin: process.env.GITHUB_ACTIONS
-						? "github-actions"
-						: "local-rehearsal",
-				},
-				null,
-				2,
-			) + "\n",
+			JSON.stringify(record, null, 2) + "\n",
 		);
+		if (dual) {
+			await writeFile(
+				join(out, "yugyq__" + p.name + ".yml"),
+				marketEntry(p.version),
+			);
+			await verifyBundle(out, record, digest);
+		}
 		console.log("Verified bundle", out);
 	}
 } finally {

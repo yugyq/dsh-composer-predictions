@@ -1,14 +1,17 @@
 # Quill Next · 续笔
 
-Quill Next 已发布预发布版 v1.0.0-alpha.1；该版本尚未包含当前分支的旧版状态未知保护修复，使用 alpha.1 时仍需自行确认旧版续笔已停用。当前源码分支是尚未发布的后续修复版本，不能视为稳定版。
+续笔 Next 在 DeepSeek Harness 空输入框中建议下一条消息。按 Tab 填入草稿，检查后自行发送。
 
-**测验时可能提前显示答案。** 如果你想自己作答，请在开始测验前到插件设置关闭自动预测。建议不会自动发送。
+**自动预测默认开启，打开历史会话也可能计费。** 切换前停用旧版续笔。1.0.0-alpha.1 无法确认旧版状态时仍可能预测。测验前建议关闭自动预测，避免提前看到答案。
 
 ## 安装
 
-1. 从 [GitHub Releases](https://github.com/yugyq/dsh-composer-quill-next/releases) 获取正式提供的 dsh-composer-quill-next 安装包（.tgz）和校验值。当前已发布 v1.0.0-alpha.1 预发布版；该版本不含旧版状态未知保护，本分支的修复也尚未作为新版本发布。GitHub 源码压缩包不含编译产物。
-2. 在下载目录用实际文件名替换示例，运行 PowerShell 命令 `Get-FileHash -Algorithm SHA256 -LiteralPath '.\dsh-composer-quill-next-1.0.0-alpha.1.tgz'`，核对发布页的 SHA-256。
-3. 在 DSH 的插件管理中通过「添加插件」从本地选择已核验的 .tgz 文件。确认包名和版本，阅读费用说明再启用。避免同时启用其他输入建议插件。
+1. 在 [GitHub Releases](https://github.com/yugyq/dsh-composer-quill-next/releases) 确认已发布版本，下载对应的 `.tgz` 和 `SHA256SUMS`。源码压缩包不含编译产物。把安装包放在长期保留的目录中。
+2. 在下载目录用实际文件名替换示例，运行 PowerShell 命令 `Get-FileHash -Algorithm SHA256 -LiteralPath '.\dsh-composer-quill-next-1.0.0-alpha.1.tgz'`。与校验值不一致时停止安装。
+3. 在 DSH **插件 → 添加插件** 中粘贴不带引号的完整路径。点击「安装」，核对包名和版本后点击「立即启用」。本地安装仍可能联网下载依赖。
+4. 仅当发布说明确认已上架 npm 后，才在添加插件时输入 `dsh-composer-quill-next`。指定版本使用 `dsh-composer-quill-next@<版本号>`。使用市场时核对作者、仓库及版本，搜不到时使用核验后的本地包。
+
+切回旧版时，关闭自动预测，等待在途任务结束，停用 Next。保存草稿并记下附件，完整重启 DSH 后仅启用旧版，核对草稿和附件。两版独立保留设置。
 
 ## 启用前须知
 
