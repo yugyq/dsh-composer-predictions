@@ -115,6 +115,29 @@ export function emptyDiagnostics() {
 export function emptyFeedback() {
 	return { exact: 0, expanded: 0, different: 0, skipped: 0 };
 }
+export function emptyTiming() {
+	return { under2: 0, under5: 0, slow: 0, early: 0, late: 0 };
+}
+// 只对能观察到首次输入且最终有建议的任务比较先后。两种通知可乱序。
+export function measureArrival(stats: Totals, save: () => void) {
+	let arrived: boolean | undefined;
+	let ready = false;
+	return {
+		typing(value: boolean) {
+			if (arrived !== undefined) return;
+			arrived = value;
+			if (ready) {
+				stats.timing[value ? "early" : "late"]++;
+				save();
+			}
+		},
+		complete() {
+			if (ready) return;
+			ready = true;
+			if (arrived !== undefined) stats.timing[arrived ? "early" : "late"]++;
+		},
+	};
+}
 export function totals(cycle = 0) {
 	return {
 		cycle,
@@ -126,6 +149,7 @@ export function totals(cycle = 0) {
 		failed: 0,
 		protocol: 0,
 		diagnostics: emptyDiagnostics(),
+		timing: emptyTiming(),
 		elapsed: 0,
 	};
 }
@@ -180,6 +204,9 @@ export class Demand {
 				if (stats) {
 					stats.valid++;
 					stats.elapsed += elapsed;
+					stats.timing[
+						elapsed < 2000 ? "under2" : elapsed < 5000 ? "under5" : "slow"
+					]++;
 				}
 				this.records.set(session, {
 					key,

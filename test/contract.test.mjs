@@ -12,6 +12,9 @@ test("T18 订阅绑定单会话，禁止上传草稿和额外字段", () => {
 		action = watch.uplink.codec.create();
 	assert.throws(() => request.parse({ sessionId: "" }));
 	assert.throws(() => action.parse({ eligible: true, draft: "不应发送" }));
+	assert.throws(() =>
+		action.parse({ typing: "a", arrived: true, draft: "不应发送" }),
+	);
 	assert.throws(() => action.parse({ reject: "1" }));
 	assert.deepEqual(action.parse({ eligible: false }), { eligible: false });
 });

@@ -3,7 +3,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LlmError } from "@deepseek-ai/dsh-llm";
-import { Demand, failureOf, totals } from "../src/core/demand.ts";
+import {
+	Demand,
+	failureOf,
+	totals,
+	measureArrival,
+} from "../src/core/demand.ts";
 import { basis, idle } from "../src/host/context.ts";
 import { latestSupported } from "../src/host/request.ts";
 import { LocalState } from "../src/host/storage.ts";
@@ -480,10 +485,42 @@ test("T19 内容和参数不兼容不会触发临时冷却后的重试", () => {
 		assert.equal(d.canStart("A", "next", route, 990000), true);
 	}
 });
+test("首个打字事件按任务去重，仅统计最终生成建议的任务和实际耗时", () => {
+	const d = new Demand();
+	let saves = 0;
+	const track = () =>
+		measureArrival(d.stats, () => {
+			saves++;
+		});
+	const a = track();
+	a.typing(false);
+	a.typing(true);
+	a.complete();
+	a.complete();
+	const b = track();
+	b.complete();
+	b.typing(true);
+	b.typing(false);
+	track().typing(false);
+	track().complete();
+	for (const ms of [1999, 2000, 4999, 5000])
+		d.finish("A", "K", "r", route, suggestion, 0, ms);
+	done(d, { kind: "empty" });
+	done(d, { kind: "temporary" });
+	assert.deepEqual(d.stats.timing, {
+		early: 1,
+		late: 1,
+		under2: 1,
+		under5: 2,
+		slow: 1,
+	});
+	assert.equal(saves, 1);
+});
 test("旧统计不回填诊断，持久化仅累计新任务和已知输出", async () => {
 	const old = { ...totals(), tasks: 13, failed: 4, protocol: 4, output: 6766 };
 	delete old.diagnostics;
 	delete old.feedback;
+	delete old.timing;
 	let data = { format: 2, records: [], stats: old };
 	const unit = {
 		loadAll: async () => ({ global: data }),
@@ -497,6 +534,7 @@ test("旧统计不回填诊断，持久化仅累计新任务和已知输出", as
 	assert.equal(state.stats.protocol, 4);
 	assert.deepEqual(state.stats.diagnostics, totals().diagnostics);
 	assert.deepEqual(state.stats.feedback, totals().feedback);
+	assert.deepEqual(state.stats.timing, totals().timing);
 	const { startUsage } = await import("../src/core/usage.ts");
 	function finish(out, n) {
 		const m = startUsage(state.stats, route);

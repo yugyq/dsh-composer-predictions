@@ -157,6 +157,30 @@ try {
 	assert.equal(press("Tab"), false);
 	ed.focus();
 	assert.equal(press("Enter"), false);
+	const type = (inputType) =>
+		ed.dispatchEvent(
+			new window.InputEvent("beforeinput", {
+				inputType,
+				bubbles: true,
+				data: "不要上传正文",
+			}),
+		);
+	type("insertText"); // 直接恢复缓存不参与
+	await frame("pending", null);
+	type("insertFromPaste");
+	type("insertCompositionText");
+	await frame("pending", suggestion);
+	type("insertText");
+	await frame("second", null);
+	await frame("second", suggestion);
+	type("insertText");
+	assert.deepEqual(
+		sent.filter((a) => "typing" in a),
+		[
+			{ typing: "pending", arrived: false },
+			{ typing: "second", arrived: true },
+		],
+	);
 	await act(async () => {
 		supervisor.restart();
 		await tick();
@@ -306,10 +330,11 @@ try {
 	visible("");
 	assert.equal(press("Tab"), false);
 	for (const action of sent)
-		assert.ok(
-			Object.keys(action).length === 1 &&
-				("eligible" in action || "shown" in action || "accepted" in action),
-		);
+		if (!("typing" in action))
+			assert.ok(
+				Object.keys(action).length === 1 &&
+					("eligible" in action || "shown" in action || "accepted" in action),
+			);
 	console.log(
 		"PASS T12/T13/T18 editor guards, cache, Escape passthrough, paused frame, switch and resubscribe",
 	);

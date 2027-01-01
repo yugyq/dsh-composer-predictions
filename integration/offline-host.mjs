@@ -134,6 +134,11 @@ try {
 	mock.timers.tick(1);
 	await settle();
 	assert.equal(reads, 1);
+	const inspected = await owner.manage("inspect");
+	assert.equal(inspected.latest.result, "skip");
+	assert.equal(inspected.latest.model, "unused");
+	assert.equal(persisted.stats.latest, undefined);
+	assert.equal((await owner.manage("reset")).latest, undefined);
 	for (const kind of ["aborted", "error", "max-tokens"]) {
 		next(kind);
 		await settle();

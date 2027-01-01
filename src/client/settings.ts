@@ -34,6 +34,23 @@ const zh = {
 	valid: "有效建议",
 	shown: "已展示",
 	accepted: "已采纳",
+	timing: "预测时效与最近任务",
+	recentTask: "最近结束的任务（所有会话）",
+	noTask: "本次启动或重置后暂无已结束的任务。",
+	early: "输入前已到达",
+	unseen: "尚未展示",
+	distribution: "有效建议耗时（<2 秒 / 2 至 <5 秒 / ≥5 秒）",
+	timingNote:
+		"仅比较观察到首次打字且最终生成建议的任务，不含恢复的缓存。尚未展示的建议之后仍可能展示。打开设置时更新。",
+	ready: "已生成建议",
+	empty: "模型未给出建议",
+	skip: "条件不满足，已跳过",
+	timeout: "请求超时，冷却 60 秒后可再次触发",
+	canceled: "任务已取消",
+	temporary: "临时失败，冷却 60 秒后可再次触发",
+	limit: "供应商限流，请稍后再试",
+	capacity: "上下文过长或内容不受支持",
+	config: "请检查模型配置、登录状态和额度",
 	afterAccept: "采纳后的提交",
 	compared: "已对比",
 	exact: "原样提交",
@@ -106,6 +123,23 @@ const en: Record<keyof typeof zh, string> = {
 	valid: "Suggestions",
 	shown: "Shown",
 	accepted: "Accepted",
+	timing: "Prediction timing and latest task",
+	recentTask: "Last completed task across chats",
+	noTask: "No tasks have finished since startup or reset.",
+	early: "Arrived before typing",
+	unseen: "Not shown yet",
+	distribution: "Suggestion latency (<2 s / 2 to <5 s / ≥5 s)",
+	timingNote:
+		"Only new suggestions with observed typing are compared. Unseen suggestions may appear later. Updated when settings open.",
+	ready: "Suggestion generated",
+	empty: "Model gave no suggestion",
+	skip: "Skipped because conditions were not met",
+	timeout: "Timed out. Eligible again after 60 seconds.",
+	canceled: "Task cancelled",
+	temporary: "Temporary failure. Eligible again after 60 seconds.",
+	limit: "Rate limited. Try again later.",
+	capacity: "Context too long or unsupported content",
+	config: "Check model settings, sign-in and quota",
 	afterAccept: "Submissions after acceptance",
 	compared: "Compared",
 	exact: "Unchanged",
@@ -188,6 +222,55 @@ interface SettingsContext {
 }
 const ns = "composerQuillNext";
 const slot = "plugins.bundle.config";
+function timingPanel(o: Overview, t: T) {
+	const last = o.latest;
+	const counts = o.timing;
+	const ratio = (a: number, b: number) =>
+		b ? `${((100 * a) / b).toFixed(1)}% (${a}/${b})` : "—";
+	return h(
+		"details",
+		{ className: "cp-detail" },
+		h("summary", null, t("timing"), last && " · ", last && t(last.result)),
+		last
+			? h(
+					"div",
+					{ className: "cp-meter" },
+					h("b", null, t("recentTask")),
+					h("span", null, new Date(last.at).toLocaleString()),
+					h("span", null, last.provider, " / ", last.model),
+					h("span", null, Math.round(last.elapsed), " ms"),
+				)
+			: h("small", null, t("noTask")),
+		h(
+			"div",
+			{ className: "cp-meter" },
+			counts &&
+				h(
+					"span",
+					null,
+					t("early"),
+					" ",
+					ratio(counts.early, counts.early + counts.late),
+				),
+			h(
+				"span",
+				null,
+				t("unseen"),
+				" ",
+				ratio(Math.max(0, o.valid - o.shown), o.valid),
+			),
+			counts &&
+				h(
+					"span",
+					null,
+					t("distribution"),
+					" ",
+					[counts.under2, counts.under5, counts.slow].join(" / "),
+				),
+		),
+		h("small", null, t("timingNote")),
+	);
+}
 function feedbackPanel(f: NonNullable<Overview["feedback"]>, t: T) {
 	const retained = f.exact + f.expanded;
 	const compared = retained + f.different;
@@ -590,6 +673,7 @@ export function registerSettings(
 						overview.feedback &&
 							h("span", null, t("skipped"), " ", overview.feedback.skipped),
 					),
+					timingPanel(overview, t),
 					overview.feedback && feedbackPanel(overview.feedback, t),
 					usagePanel(overview, t),
 				),

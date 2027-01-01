@@ -56,6 +56,16 @@ For this sample, multiply 45,312 by the cache read price, 926 by the uncached in
 
 Timing ran from forwarding each request until its stream ended. The test used short synthetic chats, filtered out local reminders and tool and plugin metadata, and omitted reasoning content. The alpha.2 build used the same runtime files as 1.0.0. **The 98% measures the share of input tokens read from cache. It does not imply a 98% cost saving.** This sample cannot establish everyday latency, prediction accuracy or long-context performance.
 
+## Prediction timing and latest task
+
+Expand **Prediction timing and latest task** in Usage. Opening settings shows the last task to finish across all chats, including its completion time, provider, model, outcome and duration. This record stays in memory until the plugin restarts or you reset usage. Chats that never start a task do not update it.
+
+- **Arrived before typing** covers valid suggestions for which the client observed a pending task and detected typing. Arrival means the client had the suggestion when typing started, even if it had not rendered. The first typing notification received across windows wins. Pasting alone, adding attachments, accepting directly and restoring cached suggestions do not count. Input methods and event delays can affect the sample.
+- **Not shown yet** is the share of valid suggestions without a display notification. It can fall when cached suggestions appear later.
+- **Suggestion latency** counts valid suggestions taking under 2 seconds, 2 to under 5 seconds, or at least 5 seconds. Timing runs from task start to result, including preparation but excluding the trigger delay and rendering. New counters are not backfilled.
+
+Typing notifications carry only a task ID and whether the suggestion had arrived. They contain no keystrokes or draft text and trigger no model requests.
+
 ## Submissions after acceptance
 
 Expand **Submissions after acceptance** in Usage. Acceptance means the suggestion was inserted. Quill compares it locally with the next user message queued in the same chat, once per suggestion. It compares text only, ignoring attachments and surrounding whitespace. Full text retained is the share of compared messages that keep the suggestion unchanged or include it in full with added text. Different text may indicate a topic change. Submitted without accepting counts shown suggestions followed by a user submission without an acceptance event. Switching chats alone does not count.

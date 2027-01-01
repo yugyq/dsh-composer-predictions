@@ -90,6 +90,10 @@ export function apply(ctx: Client & SettingsHost) {
 		);
 		const rev = useInput((s) => s.draftRev);
 		const eligible = useRef(false);
+		const emptyComposer = useRef(empty);
+		useLayoutEffect(() => {
+			emptyComposer.current = empty;
+		}, [empty]);
 		const submitting = useInput(
 			(s) => s.phase === "sending" || s.queue.length > 0,
 		);
@@ -118,8 +122,33 @@ export function apply(ctx: Client & SettingsHost) {
 					setBusy(composing.current);
 				});
 			};
+			// 只传任务标识和先后顺序，不读输入内容。跳过粘贴、撤销和程序插入。
+			let pendingId: string | undefined;
+			const typing = (e: Event) => {
+				const f = latest.current;
+				if (
+					!(e instanceof window.InputEvent) ||
+					!["insertText", "insertCompositionText"].includes(e.inputType) ||
+					!(e.target instanceof HTMLElement) ||
+					!e.target.matches('[data-input-scroll] [contenteditable="true"]') ||
+					!emptyComposer.current ||
+					blocked.current ||
+					document.hidden ||
+					pasting.current ||
+					!f?.id ||
+					pendingId !== f.id
+				)
+					return;
+				try {
+					stream.current?.send({ typing: f.id, arrived: f.text !== null });
+					pendingId = undefined;
+				} catch {
+					/* 统计不能干扰输入 */
+				}
+			};
 			const visibility = () => setVisible(!document.hidden);
 			document.addEventListener("visibilitychange", visibility);
+			card.addEventListener("beforeinput", typing, true);
 			card.addEventListener("compositionstart", start, true);
 			card.addEventListener("compositionend", end, true);
 			card.addEventListener("paste", paste, true);
@@ -129,6 +158,7 @@ export function apply(ctx: Client & SettingsHost) {
 				if (!service || !active) return;
 				const clear = () => {
 					if (!active) return;
+					pendingId = undefined;
 					latest.current = null;
 					stream.current = null;
 					setFrame(null);
@@ -170,6 +200,7 @@ export function apply(ctx: Client & SettingsHost) {
 						item.accept();
 						if (blocked.current) continue;
 						const value = item.value;
+						if (value.text === null) pendingId = value.id;
 						latest.current = value;
 						setFrame(value);
 					}
@@ -189,6 +220,7 @@ export function apply(ctx: Client & SettingsHost) {
 				pasting.current = false;
 				cancelAnimationFrame(pasteFrame);
 				document.removeEventListener("visibilitychange", visibility);
+				card.removeEventListener("beforeinput", typing, true);
 				card.removeEventListener("compositionstart", start, true);
 				card.removeEventListener("compositionend", end, true);
 				card.removeEventListener("paste", paste, true);

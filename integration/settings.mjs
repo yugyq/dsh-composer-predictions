@@ -64,6 +64,14 @@ ctx.provide("connection", {
 					ok: true,
 					value: {
 						tasks: 2,
+						timing: { early: 1, late: 1, under2: 2, under5: 0, slow: 0 },
+						latest: {
+							model: "example-model",
+							provider: "local",
+							result: "timeout",
+							elapsed: 10002,
+							at: 1700000000000,
+						},
 						valid: 2,
 						shown: 2,
 						accepted: 1,
@@ -223,6 +231,10 @@ assert.deepEqual(
 	["2", "2", "2", "1"],
 );
 assert.ok(body().includes("400 ms"));
+assert.ok(body().includes(copy.zh.timeout));
+assert.ok(body().includes("local / example-model"));
+assert.ok(body().includes("50.0% (1/2)"));
+assert.ok(body().includes("2 / 0 / 0"));
 status = "clear";
 language = "en";
 form = {
@@ -235,7 +247,9 @@ form = {
 };
 await render();
 assert.ok(
-	body().includes(copy.en.privacy) && !body().includes(copy.en.conflict),
+	body().includes(copy.en.timeout) &&
+		body().includes(copy.en.privacy) &&
+		!body().includes(copy.en.conflict),
 );
 accept = false;
 await act(async () => input().click());
