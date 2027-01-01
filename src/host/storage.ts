@@ -46,6 +46,13 @@ const record = z.union([
 		shown: z.boolean(),
 		accepted: z.boolean(),
 		compared: z.boolean().optional(),
+		queued: z
+			.strictObject({
+				target: z.enum(["next-turn", "next-step"]),
+				index: n.int(),
+				outcome: z.enum(["exact", "expanded", "different"]),
+			})
+			.optional(),
 	}),
 ]);
 const entry = z.tuple([key, record]);

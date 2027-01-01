@@ -2,7 +2,7 @@ import type { Frame, Action } from "../shared/contract.ts";
 import type { Round } from "./round.ts";
 type Viewer = {
 	eligible: boolean;
-	post: (f: Frame) => void;
+	post: () => void;
 	close: () => void;
 };
 export class Room {
@@ -17,6 +17,8 @@ export class Room {
 		return this.enabled && [...this.viewers].some((v) => v.eligible);
 	}
 	snapshot(): Frame {
+		if (this.round?.text && !this.round.isCurrent())
+			return { id: "", text: null };
 		return {
 			id: this.round?.id ?? "",
 			text: this.enabled ? (this.round?.text ?? null) : null,
@@ -34,7 +36,7 @@ export class Room {
 		this.update();
 	}
 	publish = () => {
-		for (const v of this.viewers) v.post(this.snapshot());
+		for (const v of this.viewers) v.post();
 	};
 	update() {
 		const eligible = this.eligible;
@@ -61,13 +63,13 @@ export async function* subscribe(
 	signal: AbortSignal,
 ): AsyncIterable<Frame> {
 	if (!room || signal.aborted) return;
-	let pending: Frame | undefined,
+	let pending = false,
 		wake: (() => void) | undefined,
 		closed = false;
 	const v: Viewer = {
 		eligible: false,
-		post(f) {
-			pending = f;
+		post() {
+			pending = true;
 			wake?.();
 		},
 		close() {
@@ -81,7 +83,7 @@ export async function* subscribe(
 	};
 	signal.addEventListener("abort", v.close, { once: true });
 	room.viewers.add(v);
-	v.post(room.snapshot());
+	v.post();
 	async function consume() {
 		for await (const msg of up) {
 			if (closed) return;
@@ -102,9 +104,8 @@ export async function* subscribe(
 					wake = resolve;
 				});
 			if (!closed && pending) {
-				const next = pending;
-				pending = undefined;
-				yield next;
+				pending = false;
+				yield room.snapshot();
 			}
 		}
 	} finally {

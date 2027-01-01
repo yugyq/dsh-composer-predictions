@@ -146,7 +146,12 @@ export function apply(ctx: Context, config: Options = {}) {
 				if (!a || a.status === "idle") r.pending = undefined;
 				return;
 			}
-			if (r.round && !r.round.aborted) return;
+			if (r.round && !r.round.aborted) {
+				if (r.round.isCurrent()) return;
+				r.invalidate();
+				check(id, r);
+				return;
+			}
 			const info = await basis(a.session);
 			if (
 				!current() ||
@@ -382,13 +387,14 @@ export function apply(ctx: Context, config: Options = {}) {
 			)
 				return;
 			// send() 先写入队列，turn/start 会清除本轮记录。队列和直接提交按建议去重。
-			if (
+			if (e.type === "agent/inbox/spliced") {
+				if (state.observeQueue(s.id, e.data, active)) void state.save();
+			} else if (
 				active &&
-				(e.type === "agent/inbox/spliced" || e.type === "user/message")
-			) {
-				const batch = e.type === "user/message" ? [e.data] : e.data.inserted;
-				if (state.observeSubmission(s.id, batch)) void state.save();
-			}
+				e.type === "user/message" &&
+				state.observeSubmission(s.id, [e.data])
+			)
+				void state.save();
 			const r = rooms.get(s.id);
 			switch (e.type) {
 				case "turn/start":

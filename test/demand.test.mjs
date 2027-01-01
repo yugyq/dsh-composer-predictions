@@ -406,6 +406,67 @@ test("迟到的展示和采纳可在入队后对账，清缓存阻断后续通�
 		[2, 1, 1, 1],
 	);
 });
+test("排队后迟到的展示和跨轮采纳不重复计数", () => {
+	const d = new Demand();
+	done(d, suggestion);
+	d.observeQueue(
+		"A",
+		{
+			target: "next-turn",
+			start: 0,
+			inserted: [{ source: { kind: "user" }, content: [] }],
+		},
+		true,
+	);
+	d.action("A", "r", "shown");
+	d.records.delete("A");
+	d.action("A", "r", "accepted");
+	assert.deepEqual(
+		[
+			d.stats.shown,
+			d.stats.accepted,
+			d.stats.feedback.skipped,
+			d.stats.feedback.different,
+		],
+		[1, 1, 0, 1],
+	);
+});
+test("撤回后重比，迟到采纳、排队编辑和正常出队只记一次", () => {
+	const message = (text) => ({
+		source: { kind: "user" },
+		content: [{ type: "text", text }],
+	});
+	const add = { target: "next-turn", start: 0, inserted: [message("B")] };
+	const cancel = { ...add, removedCount: 1, outcome: "canceled", inserted: [] };
+	for (const accepted of ["before", "late", "after"]) {
+		const d = new Demand();
+		done(d, suggestion);
+		d.action("A", "r", "shown");
+		if (accepted === "before") d.action("A", "r", "accepted");
+		d.observeQueue("A", add, true);
+		if (accepted === "late") d.action("A", "r", "accepted");
+		d.observeQueue("A", { ...cancel, start: 1 }, true);
+		d.observeQueue("A", { ...cancel, target: "next-step" }, true);
+		assert.equal(
+			d.stats.feedback[accepted === "after" ? "skipped" : "different"],
+			1,
+		);
+		d.observeQueue("A", cancel, true);
+		assert.deepEqual(d.stats.feedback, totals().feedback);
+		if (accepted === "after") d.action("A", "r", "accepted");
+		d.observeQueue("A", add, true);
+		d.observeQueue(
+			"A",
+			{ ...cancel, inserted: [message(suggestion.text)] },
+			true,
+		);
+		d.observeQueue("A", { ...cancel, outcome: undefined }, true);
+		d.observeQueue("A", cancel, true);
+		assert.deepEqual(d.stats.feedback, { ...totals().feedback, exact: 1 });
+		assert.equal(d.stats.accepted, 1);
+		assert.equal(d.stats.shown, 1);
+	}
+});
 test("T19 内容和参数不兼容不会触发临时冷却后的重试", () => {
 	for (const code of ["UNSUPPORTED_OPTION", "UNSUPPORTED_CONTENT"]) {
 		const d = new Demand();
@@ -511,6 +572,39 @@ test("采纳后只对比同会话首条人工提交，重复入队与恢复不�
 		skipped: 0,
 	});
 	assert.ok(!JSON.stringify([...b.records]).includes("换个话题"));
+});
+test("重开后按队列位置撤销对比，不保存消息正文", async () => {
+	const disk = storage();
+	const d = await disk.open();
+	done(d, suggestion);
+	d.action("A", "r", "accepted");
+	const change = {
+		target: "next-turn",
+		start: 0,
+		inserted: [
+			{
+				source: { kind: "user" },
+				content: [{ type: "text", text: "撤回的正文" }],
+			},
+		],
+	};
+	d.observeQueue("A", change, true);
+	d.observeQueue("A", change, true);
+	await d.save();
+	await d.close();
+	const next = await disk.open();
+	assert.ok(!JSON.stringify([...next.records]).includes("撤回的正文"));
+	const remove = {
+		...change,
+		removedCount: 1,
+		outcome: "canceled",
+		inserted: [],
+	};
+	next.observeQueue("A", remove, true);
+	assert.equal(next.stats.feedback.different, 1);
+	next.observeQueue("A", remove, true);
+	assert.equal(next.stats.feedback.different, 0);
+	await next.close();
 });
 test("重置后旧建议与迟到通知不回填", () => {
 	const d = new Demand();
