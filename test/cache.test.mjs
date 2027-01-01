@@ -188,10 +188,25 @@ test("T04/T16 隔离旧格式，失败后重试，未知格式只读", async () 
 		},
 		close: async () => {},
 	};
+	let metrics;
+	const extra = {
+		loadAll: async () => ({ global: metrics }),
+		setGlobal: async (v) => {
+			metrics = v;
+		},
+		close: async () => {},
+	};
 	const open = async () => {
 		const state = new LocalState({
 			get: () => ({
-				backend: { get: () => ({ kv: { open: async () => unit } }) },
+				backend: {
+					get: () => ({
+						kv: {
+							open: async ({ name }) =>
+								name === "composer_quill_next" ? unit : extra,
+						},
+					}),
+				},
 			}),
 		});
 		await state.loaded;
@@ -211,6 +226,7 @@ test("T04/T16 隔离旧格式，失败后重试，未知格式只读", async () 
 	fail = false;
 	await fresh.save();
 	assert.equal(data.format, 2);
+	assert.equal(metrics.format, 1);
 	assert.equal(data.stats.tasks, 0);
 	fresh.records.set("new", { key: "n", kind: "empty" });
 	await fresh.save();

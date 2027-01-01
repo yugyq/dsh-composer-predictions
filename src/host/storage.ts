@@ -9,7 +9,7 @@ import {
 import { parseSuggestion } from "../core/protocol.ts";
 import { statistics } from "../shared/contract.ts";
 
-// 只使用 DSH 自己的 JSON 后端。单个版本化快照同时提交结果去重位与计数。
+// 1.0.0 严格校验主快照和每条建议。扩展指标与去重位在独立的 DSH 存储单元中一起提交。
 type Unit = {
 	loadAll(): Promise<{ global: unknown }>;
 	setGlobal(value: unknown): Promise<void>;
@@ -31,6 +31,25 @@ type Storage = {
 };
 const key = z.string().min(1),
 	n = z.number().nonnegative();
+const queued = z.strictObject({
+	target: z.enum(["next-turn", "next-step"]),
+	index: n.int(),
+	outcome: z.enum(["exact", "expanded", "different"]),
+});
+const metrics = z.strictObject({
+	format: z.literal(1),
+	cycle: n,
+	feedback: statistics.shape.feedback.unwrap(),
+	timing: statistics.shape.timing.unwrap(),
+	comparisons: z.array(
+		z.strictObject({
+			id: key,
+			accepted: z.boolean(),
+			shown: z.boolean(),
+			queued: queued.optional(),
+		}),
+	),
+});
 const record = z.union([
 	z.strictObject({ key, kind: z.enum(["running", "empty"]) }),
 	z.strictObject({ key, kind: z.literal("rejected") }),
@@ -51,13 +70,7 @@ const record = z.union([
 		shown: z.boolean(),
 		accepted: z.boolean(),
 		compared: z.boolean().optional(),
-		queued: z
-			.strictObject({
-				target: z.enum(["next-turn", "next-step"]),
-				index: n.int(),
-				outcome: z.enum(["exact", "expanded", "different"]),
-			})
-			.optional(),
+		queued: queued.optional(),
 	}),
 ]);
 const entry = z.tuple([key, record]);
@@ -83,7 +96,10 @@ const saved = z.strictObject({
 });
 export class LocalState extends Demand {
 	private unit: Unit | undefined;
+	private extra: Unit | undefined;
 	private writable = false;
+	private extraWritable = false;
+	private lastMetrics: string | undefined;
 	private loading = true;
 	private writing = Promise.resolve();
 	degraded = false;
@@ -102,13 +118,14 @@ export class LocalState extends Demand {
 		const storage = (
 			ctx as unknown as { get(name: string): Storage | undefined }
 		).get("storage");
-		const unit = await storage?.backend.get("json").kv?.open({
+		const kv = storage?.backend.get("json").kv;
+		const unit = await kv?.open({
 			name: "composer_quill_next",
 			version: 1,
 			tables: [],
 			hasGlobal: true,
 		});
-		if (!unit) {
+		if (!unit || !kv) {
 			this.degraded = true;
 			return;
 		}
@@ -136,6 +153,32 @@ export class LocalState extends Demand {
 			};
 		}
 		this.writable = true;
+		this.extra = await kv.open({
+			name: "composer_quill_next_metrics",
+			version: 1,
+			tables: [],
+			hasGlobal: true,
+		});
+		const raw = (await this.extra.loadAll()).global;
+		if (raw != null) {
+			const ext = metrics.parse(raw);
+			this.lastMetrics = JSON.stringify(ext);
+			// 旧版重置统计时会递增周期。清缓存、替换建议或旧版采纳后不能套用原来的比较结果。
+			if (data != null && ext.cycle === this.stats.cycle) {
+				this.stats.feedback = ext.feedback;
+				this.stats.timing = ext.timing;
+				const comparisons = new Map(ext.comparisons.map((c) => [c.id, c]));
+				for (const rec of this.records.values()) {
+					if (rec.kind !== "ready" || rec.cycle !== ext.cycle) continue;
+					const c = comparisons.get(rec.id);
+					if (!c || rec.accepted !== c.accepted || rec.shown !== c.shown)
+						continue;
+					rec.compared = true;
+					if (c.queued) rec.queued = c.queued;
+				}
+			}
+		}
+		this.extraWritable = true;
 	}
 	forget(id: string) {
 		if (this.loading) {
@@ -145,17 +188,40 @@ export class LocalState extends Demand {
 		if (this.records.delete(id)) void this.save();
 	}
 	save() {
-		// 仅串行化同一个存储单元的落盘，不让会话互相等待模型调用。
+		// 主快照优先。扩展统计未变化时跳过第二次写入，失败后下次重试。
 		this.writing = this.writing
 			.then(async () => {
 				if (!this.unit || !this.writable) return;
+				const { feedback, timing, ...stats } = this.stats;
+				const comparisons: z.infer<typeof metrics>["comparisons"] = [];
+				const records = Array.from(this.records, ([session, rec]) => {
+					if (rec.kind !== "ready") return [session, rec];
+					const { compared, queued, ...base } = rec;
+					if (compared && rec.cycle === stats.cycle)
+						comparisons.push({
+							id: rec.id,
+							accepted: rec.accepted,
+							shown: rec.shown,
+							queued,
+						});
+					return [session, base];
+				});
+				const extra = structuredClone({
+					format: 1,
+					cycle: stats.cycle,
+					feedback,
+					timing,
+					comparisons,
+				});
 				await this.unit.setGlobal(
-					structuredClone({
-						format: 2,
-						records: [...this.records],
-						stats: this.stats,
-					}),
+					structuredClone({ format: 2, records, stats }),
 				);
+				if (!this.extraWritable || !this.extra) return;
+				const encoded = JSON.stringify(extra);
+				if (this.lastMetrics !== encoded) {
+					await this.extra.setGlobal(extra);
+					this.lastMetrics = encoded;
+				}
 				this.degraded = false;
 			})
 			.catch(() => {
@@ -167,7 +233,7 @@ export class LocalState extends Demand {
 		await this.loaded;
 		await this.writing;
 		try {
-			await this.unit?.close();
+			await Promise.all([this.unit?.close(), this.extra?.close()]);
 		} catch {
 			this.degraded = true;
 		}
