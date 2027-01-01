@@ -2,7 +2,7 @@
 
 [下载发布包 · Releases](https://github.com/yugyq/dsh-composer-quill-next/releases) · [候选验收 · Milestone](https://github.com/yugyq/dsh-composer-quill-next/milestone/1)
 
-## v1.1.0 · 候选验收中 / Unreleased
+## [v1.1.0](https://github.com/yugyq/dsh-composer-quill-next/releases/tag/v1.1.0) · 2027-01-01
 
 - 可选「仅新回复后预测」，默认关闭。开启后浏览历史只恢复已有建议。降回 1.0.0 前请关闭自动预测，旧版会忽略该选项。
 - 设置页新增最近任务、输入前到达率、耗时分布和采纳后的提交对比。新增指标独立保存在本地。

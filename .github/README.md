@@ -1,7 +1,7 @@
 ![Quill Next · 续笔](assets/banner.svg)
 
 <p align="center">
-  <a href="https://github.com/yugyq/dsh-composer-quill-next/releases/tag/v1.0.0"><img src="assets/release.svg" alt="Release 1.0.0"></a>
+  <a href="https://github.com/yugyq/dsh-composer-quill-next/releases/tag/v1.1.0"><img src="assets/release.svg" alt="Release 1.1.0"></a>
   <a href="https://www.npmjs.com/package/dsh-composer-quill-next"><img src="https://img.shields.io/npm/v/dsh-composer-quill-next?label=npm&amp;color=cb3837" alt="npm 版本"></a>
   <a href="https://github.com/yugyq/dsh-composer-quill-next/actions/workflows/rewrite.yml"><img src="https://github.com/yugyq/dsh-composer-quill-next/actions/workflows/rewrite.yml/badge.svg?branch=rewrite" alt="Quill Next CI"></a>
   <a href="../LICENSE"><img src="assets/license.svg" alt="MIT"></a>
@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/yugyq/dsh-composer-quill-next/releases/tag/v1.0.0"><strong>下载发布包</strong></a>　·　<a href="https://www.npmjs.com/package/dsh-composer-quill-next">npm 包</a>　·　<a href="../README.zh.md">完整指南</a>　·　<a href="https://github.com/yugyq/dsh-composer-quill-next/issues/new/choose">反馈问题</a>　·　<a href="README.en.md">English</a>
+  <a href="https://github.com/yugyq/dsh-composer-quill-next/releases/tag/v1.1.0"><strong>下载发布包</strong></a>　·　<a href="https://www.npmjs.com/package/dsh-composer-quill-next">npm 包</a>　·　<a href="../README.zh.md">完整指南</a>　·　<a href="https://github.com/yugyq/dsh-composer-quill-next/issues/new/choose">反馈问题</a>　·　<a href="README.en.md">English</a>
 </p>
 
 ## 续笔 · 按 Tab，把下一句放进草稿
@@ -34,11 +34,13 @@ Windows 11 · DSH 0.4.1-alpha.1 · 续笔 alpha.1。演示使用本地模拟回�
 > [!IMPORTANT]
 > **自动预测默认开启，可能额外计费。** 即使只打开历史会话，DSH 也可能将模型可见的上下文和附件发给供应商。可在插件设置中关闭「自动预测下一条消息」。[查看数据范围和费用说明](../README.zh.md#启用前须知)
 
+**1.1.0 新增「仅新回复后预测」**，默认关闭。开启后，打开历史会话只恢复已有建议，不会为此发起新预测。设置页可查看预测耗时，以及有多少建议赶在你打字前到达。[查看更新记录](../CHANGELOG.md)
+
 ## 安装
 
 1. **先停用旧版续笔。** 新版不迁移旧版设置和统计，无法确认旧版状态时会暂停预测。
-2. 在 DSH **插件管理 → 添加插件** 输入 `dsh-composer-quill-next@1.0.0`（[npm 包](https://www.npmjs.com/package/dsh-composer-quill-next/v/1.0.0)），点击「安装」。核对名称和版本后点击「立即启用」。
-3. 如果无法从 npm 安装，在 [v1.0.0 发布页](https://github.com/yugyq/dsh-composer-quill-next/releases/tag/v1.0.0) 下载 `dsh-composer-quill-next-1.0.0.tgz` 和 `SHA256SUMS`。核对摘要后，在同一位置粘贴安装包完整路径（不带引号）并保留原文件。源码压缩包不能直接安装。
+2. 在 DSH **插件管理 → 添加插件** 输入 `dsh-composer-quill-next@1.1.0`（[npm 包](https://www.npmjs.com/package/dsh-composer-quill-next/v/1.1.0)），点击「安装」。核对名称和版本后点击「立即启用」。
+3. 如果无法从 npm 安装，在 [v1.1.0 发布页](https://github.com/yugyq/dsh-composer-quill-next/releases/tag/v1.1.0) 下载 `dsh-composer-quill-next-1.1.0.tgz` 和 `SHA256SUMS`。核对摘要后，在同一位置粘贴安装包完整路径（不带引号）并保留原文件。源码压缩包不能直接安装。
 
 <details>
 <summary>如何在 Windows 上核对安装包？</summary>
@@ -46,10 +48,10 @@ Windows 11 · DSH 0.4.1-alpha.1 · 续笔 alpha.1。演示使用本地模拟回�
 在下载目录打开 PowerShell，运行以下命令。对照发布页的 SHA256SUMS，忽略字母大小写。如果摘要不同，请勿安装。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath '.\dsh-composer-quill-next-1.0.0.tgz'
+Get-FileHash -Algorithm SHA256 -LiteralPath '.\dsh-composer-quill-next-1.1.0.tgz'
 ```
 
-SHA-256 · `1b0407a6da7d690a8e9b05995ebf5105443fa6cfa3cdc870cd4eb102ab00efba`
+SHA-256 · `71db3a0b7e725c79c793a63a31846923ead4ac3d66332cef184c78f558daf0c2`
 
 </details>
 
@@ -86,7 +88,7 @@ SHA-256 · `1b0407a6da7d690a8e9b05995ebf5105443fa6cfa3cdc870cd4eb102ab00efba`
 
 **只想在回复后接着问？** 可以试用 Next。**经常先写半句，或只允许手动请求？** 建议先留在旧版。两者独立安装，切换时先停用正在用的那一个。
 
-| 使用场景 | [旧版 Quill 0.35.16](https://github.com/yugyq/dsh-composer-quill/blob/v0.35.16/README.zh.md) | Next 1.0.0 |
+| 使用场景 | [旧版 Quill 0.35.16](https://github.com/yugyq/dsh-composer-quill/blob/v0.35.16/README.zh.md) | Next 1.1.0 |
 | --- | --- | --- |
 | 空输入框里的下一句话 | 支持，可切换多条候选 | 一次显示一条 |
 | 已经写了半句 | 可补写、整段改写 | 隐藏建议，不提交未发送的草稿正文 |
@@ -101,11 +103,11 @@ SHA-256 · `1b0407a6da7d690a8e9b05995ebf5105443fa6cfa3cdc870cd4eb102ab00efba`
 
 [更新记录](../CHANGELOG.md) · [参与贡献](../CONTRIBUTING.md) · [私密报告漏洞](../SECURITY.md)
 
-**新版仍在开发，功能尚不完善。** 1.0.0 专注空输入框预测，尚未覆盖旧版的全部功能。费用以供应商账单为准。
+**新版仍在开发，功能尚不完善。** 1.1.0 专注空输入框预测，尚未覆盖旧版的全部功能。费用以供应商账单为准。
 
 | 阶段 | 要解决的问题 | 完成标准 |
 | --- | --- | --- |
-| 当前 · 1.0.0 | 用户能否安全切换？ | 已在 Windows DSH 0.4.1-alpha.1 用同一包验证安装、重启、双客户端与回退 |
+| 当前 · 1.1.0 | 用户能否安全切换？ | 已在 Windows DSH 0.4.1-alpha.2 用同一包验证安装、重启、双客户端与回退 |
 | 接下来 · 评估能否推荐 | 打开历史会话、切换模型或停止任务会产生哪些请求和费用？ | 核对实际请求和账单，公布实测平台、费用边界与回退步骤 |
 | 调研中 · 旧版能力 | 哪些缺口让人无法迁移？ | 按真实使用场景和迁移影响选一项小范围验证，或继续专注空框预测 |
 
