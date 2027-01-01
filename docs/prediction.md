@@ -16,7 +16,7 @@ Suppose you said â€œOnly edit the docs. Wait for my approval before publishing.â
 
 These examples illustrate a design trade-off. We have yet to measure the quality gap between models on the same conversations. When choosing a model, look beyond context window size. Can it follow constraints over time, tell who said what, match your phrasing and respond before you start typing?
 
-**The model has latitude over meaning. Its output format is strict.** The prompt asks it to choose one grounded continuation even when the exact wording is uncertain. It asks for no suggestion on personal, emotional or interpersonal topics, or when a prediction could reveal a quiz answer. The model can get this wrong. Turn predictions off before a quiz. The [parser](../src/core/protocol.ts) accepts a single-field JSON object such as `{"suggestion":"Show me the changes first"}` or `{"suggestion":null}`. Text must fit on one line within 240 Unicode code points. A null value is a valid outcome. Valid formatting alone cannot tell you whether the model understood your intent.
+**The model has latitude over meaning. Its output format is strict.** The prompt asks it to choose one grounded continuation even when the exact wording is uncertain. It asks for no suggestion on personal, emotional or interpersonal topics, or when a prediction could reveal a quiz answer. The model can get this wrong. Turn predictions off before a quiz. The [parser](../src/core/protocol.ts) requires one top-level suggestion field, ignores extra fields, trims surrounding whitespace and treats empty strings as no suggestion. The prompt still requests a single-field JSON object such as `{"suggestion":"Show me the changes first"}` or `{"suggestion":null}`. Text must fit on one line within 240 Unicode code points. A null value is a valid outcome. Valid formatting alone cannot tell you whether the model understood your intent.
 
 ## How a prediction works
 
@@ -55,6 +55,12 @@ A controlled test on Windows with DSH 0.4.1-alpha.1 used DeepSeek Flash for thre
 For this sample, multiply 45,312 by the cache read price, 926 by the uncached input price and 34 by the output price. Add the three amounts and divide by 1,000,000 if rates are quoted per million tokens. Include any separately billed writes in your own calculation.
 
 Timing ran from forwarding each request until its stream ended. The test used short synthetic chats, filtered out local reminders and tool and plugin metadata, and omitted reasoning content. The alpha.2 build used the same runtime files as 1.0.0. **The 98% measures the share of input tokens read from cache. It does not imply a 98% cost saving.** This sample cannot establish everyday latency, prediction accuracy or long-context performance.
+
+## Submissions after acceptance
+
+Expand **Submissions after acceptance** in Usage. Acceptance means the suggestion was inserted. Quill compares it locally with the next user message queued in the same chat, once per suggestion. It compares text only, ignoring attachments and surrounding whitespace. Full text retained is the share of compared messages that keep the suggestion unchanged or include it in full with added text. Different text may indicate a topic change. Explicit Esc dismissals are counted separately.
+
+A submission can count even if later cancelled. Clearing the cache, disabling predictions, switching windows or receiving a submission before the acceptance event can prevent a comparison. Missing comparisons are excluded. No historical data is backfilled. The new metrics store only counts and a deduplication flag. They do not retain user messages or read unsent drafts.
 
 ## Privacy and data flow
 

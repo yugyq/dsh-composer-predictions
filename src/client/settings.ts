@@ -35,6 +35,15 @@ const zh = {
 	valid: "有效建议",
 	shown: "已展示",
 	accepted: "已采纳",
+	afterAccept: "采纳后的提交",
+	compared: "已对比",
+	exact: "原样提交",
+	expanded: "保留并扩写",
+	different: "内容不同",
+	retention: "全文保留率",
+	dismissed: "主动拒绝",
+	feedbackNote:
+		"仅在本机对比采纳后同一会话的下一条用户消息。保留率包含原样提交和完整保留建议的扩写。未观察到提交的不计入分母。",
 	hint: "输入框为空时显示建议，采纳后由你发送。",
 	or: "或",
 	accept: "采纳",
@@ -99,6 +108,15 @@ const en: Record<keyof typeof zh, string> = {
 	valid: "Suggestions",
 	shown: "Shown",
 	accepted: "Accepted",
+	afterAccept: "Submissions after acceptance",
+	compared: "Compared",
+	exact: "Unchanged",
+	expanded: "Extended",
+	different: "Different text",
+	retention: "Full text retained",
+	dismissed: "Dismissed",
+	feedbackNote:
+		"Compared locally with the next user message in the same chat. Retention includes unchanged suggestions and those kept in full with added text. Unobserved submissions are excluded.",
 	hint: "Suggestions appear in an empty composer. You decide when to send.",
 	or: "or",
 	accept: "Accept",
@@ -173,6 +191,25 @@ interface SettingsContext {
 }
 const ns = "composerQuillNext";
 const slot = "plugins.bundle.config";
+function feedbackPanel(f: NonNullable<Overview["feedback"]>, t: T) {
+	const retained = f.exact + f.expanded;
+	const compared = retained + f.different;
+	const rate = compared ? ((100 * retained) / compared).toFixed(1) + "%" : "—";
+	return h(
+		"details",
+		{ className: "cp-detail" },
+		h("summary", null, t("afterAccept"), " · ", t("retention"), " ", rate),
+		h(
+			"div",
+			{ className: "cp-meter" },
+			h("b", null, t("compared"), " ", compared),
+			...(["exact", "expanded", "different"] as const).map((k) =>
+				h("span", { key: k }, t(k), " ", f[k]),
+			),
+		),
+		h("small", null, t("feedbackNote")),
+	);
+}
 function usagePanel(o: Overview, t: T) {
 	type Meter = Omit<Overview["groups"][number], "provider" | "model">;
 	const pct = (a: number, b: number) =>
@@ -555,7 +592,10 @@ export function registerSettings(
 						"div",
 						{ className: "cp-foot" },
 						h("span", null, t("failures"), " ", overview.failed),
+						overview.feedback &&
+							h("span", null, t("dismissed"), " ", overview.feedback.dismissed),
 					),
+					overview.feedback && feedbackPanel(overview.feedback, t),
 					usagePanel(overview, t),
 				),
 			overview &&

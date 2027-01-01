@@ -19,6 +19,7 @@ export type RecordState = { key: string } & (
 			text: string;
 			shown: boolean;
 			accepted: boolean;
+			compared?: boolean | undefined;
 			cycle: number;
 	  }
 	| { kind: "protocol" | "capacity" | "config"; route: string }
@@ -96,6 +97,9 @@ export function emptyDiagnostics() {
 		failureOutput: 0,
 	};
 }
+export function emptyFeedback() {
+	return { exact: 0, expanded: 0, different: 0, dismissed: 0 };
+}
 export function totals(cycle = 0) {
 	return {
 		cycle,
@@ -103,6 +107,7 @@ export function totals(cycle = 0) {
 		valid: 0,
 		shown: 0,
 		accepted: 0,
+		feedback: emptyFeedback(),
 		failed: 0,
 		protocol: 0,
 		diagnostics: emptyDiagnostics(),
@@ -213,6 +218,7 @@ export class Demand {
 		if (!rec || rec.id !== id) return false;
 		if (kind === "reject") {
 			if (current.kind !== "ready") return false;
+			if (rec.cycle === this.stats.cycle) this.stats.feedback.dismissed++;
 			const marker: RecordState = { key: current.key, kind: "rejected" };
 			this.rejectedStats.set(marker, {
 				id,
@@ -232,6 +238,38 @@ export class Demand {
 			this.stats.accepted++;
 			rec.accepted = true;
 		}
+		return true;
+	}
+	// 只比较宿主已接收的下一条人工消息。不保存正文，也不把未观察到提交算作放弃。
+	observeSubmission(
+		session: string,
+		messages: readonly {
+			source: { kind: string };
+			content: readonly { type: string; text?: string }[];
+		}[],
+	) {
+		const rec = this.records.get(session);
+		if (
+			rec?.kind !== "ready" ||
+			!rec.accepted ||
+			rec.compared ||
+			rec.cycle !== this.stats.cycle
+		)
+			return false;
+		const message = messages.find((m) => m.source.kind === "user");
+		if (!message) return false;
+		rec.compared = true;
+		const text = message.content
+			.map((b) => (b.type === "text" ? b.text : ""))
+			.join("")
+			.trim();
+		const outcome =
+			text === rec.text
+				? "exact"
+				: text.includes(rec.text)
+					? "expanded"
+					: "different";
+		this.stats.feedback[outcome]++;
 		return true;
 	}
 	clear() {

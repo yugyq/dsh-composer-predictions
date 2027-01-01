@@ -59,6 +59,14 @@ export const statistics = counters.extend({
 	valid: count,
 	shown: count,
 	accepted: count,
+	feedback: z
+		.strictObject({
+			exact: count,
+			expanded: count,
+			different: count,
+			dismissed: count,
+		})
+		.optional(),
 	failed: count,
 	protocol: count,
 	diagnostics: diagnostics.optional(),

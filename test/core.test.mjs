@@ -23,16 +23,14 @@ test("合法 null、单层围栏及首尾空格", () => {
 				String.fromCharCode(96),
 			),
 		),
-		" 保留 ",
+		"保留",
 	);
 	assert.equal(parse("👩‍💻"), "👩‍💻");
 });
-test("拒绝错误结构、空白、换行和超长值", () => {
+test("拒绝错误结构、不可见字符、换行和超长值", () => {
 	for (const value of [
 		false,
 		1,
-		"",
-		"  ",
 		"\u200b",
 		"\u202eabc",
 		"a\nb",
@@ -40,12 +38,7 @@ test("拒绝错误结构、空白、换行和超长值", () => {
 		"🙂".repeat(241),
 	])
 		assert.equal(parse(value), undefined);
-	for (const s of [
-		"{}",
-		"null",
-		'说明{"suggestion":"a"}',
-		'{"suggestion":null,"other":0}',
-	])
+	for (const s of ["{}", "null", '说明{"suggestion":"a"}', '{"other":0}'])
 		assert.equal(parseSuggestion(s), undefined);
 	assert.equal(parse("🙂".repeat(240)), "🙂".repeat(240));
 });

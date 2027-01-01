@@ -381,6 +381,14 @@ export function apply(ctx: Context, config: Options = {}) {
 				ctx.sessions.get(s.id) !== s
 			)
 				return;
+			// send() 先写入队列，turn/start 会清除本轮记录。队列和直接提交按建议去重。
+			if (
+				active &&
+				(e.type === "agent/inbox/spliced" || e.type === "user/message")
+			) {
+				const batch = e.type === "user/message" ? [e.data] : e.data.inserted;
+				if (state.observeSubmission(s.id, batch)) void state.save();
+			}
 			const r = rooms.get(s.id);
 			switch (e.type) {
 				case "turn/start":

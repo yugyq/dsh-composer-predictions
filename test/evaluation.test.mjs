@@ -43,7 +43,7 @@ test("T24 正确放弃、误放弃、协议失败、超时、未执行分别统�
 	const records = classify(tasks, [
 		row("A-B01-1", text),
 		row("A-B02-1", empty),
-		row("A-B03-1", '{"suggestion":"  "}'),
+		row("A-B03-1", '{"suggestion":false}'),
 		{ key: "A-B04-1", status: "timeout", ms: 5000, cost: null },
 		{ key: "A-B05-1", status: "error", ms: null, cost: 0 },
 		{ key: "A-B06-1", status: "protocol", ms: 140, cost: 0.1 },
