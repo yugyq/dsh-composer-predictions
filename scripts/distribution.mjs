@@ -6,7 +6,7 @@ import { join } from "node:path";
 export const name = "dsh-composer-quill-next";
 export const repo = "https://github.com/yugyq/" + name;
 // Only this exact source version is eligible for dual distribution.
-export const target = "1.0.0";
+export const target = "1.1.0";
 export function channel(version) {
 	assert.match(
 		version,
