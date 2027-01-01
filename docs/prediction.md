@@ -60,7 +60,7 @@ Timing ran from forwarding each request until its stream ended. The test used sh
 
 Expand **Prediction timing and latest task** in Usage. Opening settings shows the last task to finish across all chats, including its completion time, provider, model, outcome and duration. This record stays in memory until the plugin restarts or you reset usage. Chats that never start a task do not update it.
 
-- **Arrived before typing** covers valid suggestions for which the client observed a pending task and detected typing. Arrival means the client had the suggestion when typing started, even if it had not rendered. The first typing notification received across windows wins. Pasting alone, adding attachments, accepting directly and restoring cached suggestions do not count. Input methods and event delays can affect the sample.
+- **Arrived before typing** covers valid suggestions for which the client observed a pending task and detected typing. Arrival means the client had the suggestion when typing started, even if it had not rendered. The first typing notification received across windows wins. Pasting alone, adding attachments, accepting directly and restoring cached suggestions do not count. Starting IME composition counts as typing even if you cancel it. Event delays can affect the sample.
 - **Not shown yet** is the share of valid suggestions without a display notification. It can fall when cached suggestions appear later.
 - **Suggestion latency** counts valid suggestions taking under 2 seconds, 2 to under 5 seconds, or at least 5 seconds. Timing runs from task start to result, including preparation but excluding the trigger delay and rendering. New counters are not backfilled.
 

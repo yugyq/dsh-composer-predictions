@@ -105,7 +105,9 @@ export function apply(ctx: Client & SettingsHost) {
 			if (!card || card.dataset.composerSession !== String(sessionId)) return;
 			let active = true;
 			let pasteFrame = 0;
-			const start = () => {
+			const start = (e: Event) => {
+				// 输入法可能在 beforeinput 前写入组合占位符。以开始组字时的空框和快照为准。
+				typing(e);
 				composing.current = true;
 				setBusy(true);
 			};
@@ -127,8 +129,11 @@ export function apply(ctx: Client & SettingsHost) {
 			const typing = (e: Event) => {
 				const f = latest.current;
 				if (
-					!(e instanceof window.InputEvent) ||
-					!["insertText", "insertCompositionText"].includes(e.inputType) ||
+					(e.type !== "compositionstart" &&
+						(!(e instanceof window.InputEvent) ||
+							!["insertText", "insertCompositionText"].includes(
+								e.inputType,
+							))) ||
 					!(e.target instanceof HTMLElement) ||
 					!e.target.matches('[data-input-scroll] [contenteditable="true"]') ||
 					!emptyComposer.current ||

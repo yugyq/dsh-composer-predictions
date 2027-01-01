@@ -171,6 +171,17 @@ try {
 	type("insertCompositionText");
 	await frame("pending", suggestion);
 	type("insertText");
+	// 输入法先进入组字状态，建议在组字中途到达。后续输入不能改写第一次的判定。
+	await frame("ime", null);
+	await act(async () => {
+		fire("compositionstart");
+	});
+	await frame("ime", suggestion);
+	type("insertCompositionText");
+	await act(async () => {
+		fire("compositionend");
+	});
+	type("insertText");
 	await frame("second", null);
 	await frame("second", suggestion);
 	type("insertText");
@@ -178,6 +189,7 @@ try {
 		sent.filter((a) => "typing" in a),
 		[
 			{ typing: "pending", arrived: false },
+			{ typing: "ime", arrived: false },
 			{ typing: "second", arrived: true },
 		],
 	);
