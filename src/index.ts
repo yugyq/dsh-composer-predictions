@@ -191,12 +191,18 @@ export function apply(ctx: Context, config: Options = {}) {
 				r.replace(restored);
 				return;
 			}
+			// 先复用缓存。新回复必须属于刚完成的轮次，不能借用历史模型锚点。
+			const freshReply =
+				immediate && !!info.anchor && info.ids.has(info.anchor.id);
+			const allowedNow = () => freshReply || !preferences(config).replyOnly;
+			if (!allowedNow()) return;
 			const route = recent(info.anchor) ? modelOf(a, info.anchor) : undefined;
 			if (!route || !state.canStart(id, info.key, route, triggeredAt)) return;
 			const task: Round = new Round(
 				crypto.randomUUID(),
 				valid,
-				(signal, stillValid) => run(id, r, a, info, task, signal, stillValid),
+				(signal, stillValid) =>
+					run(id, r, a, info, task, signal, stillValid, allowedNow),
 				r.publish,
 			);
 			task.onInvalid = () => {
@@ -221,10 +227,16 @@ export function apply(ctx: Context, config: Options = {}) {
 		task: Round,
 		signal: AbortSignal,
 		valid: () => boolean,
+		allowedNow: () => boolean,
 	) {
 		const start = performance.now();
 		const route = recent(info.anchor) ? modelOf(a, info.anchor) : undefined;
-		if (!route || !state.canStart(id, info.key, route) || !r.eligible) {
+		if (
+			!allowedNow() ||
+			!route ||
+			!state.canStart(id, info.key, route) ||
+			!r.eligible
+		) {
 			if (r.round === task) r.replace();
 			return;
 		}
@@ -296,7 +308,9 @@ export function apply(ctx: Context, config: Options = {}) {
 
 		state.records.set(id, { key: info.key, kind: "running" });
 		await state.save();
+		// 等待或准备请求期间可能切换策略。不干扰已经发出的请求。
 		const canSend = () =>
+			allowedNow() &&
 			valid() &&
 			recent(info.anchor) &&
 			r.eligible &&

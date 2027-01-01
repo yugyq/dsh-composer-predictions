@@ -150,6 +150,7 @@ try {
 	// 历史结果跨越生成窗口后仍可在两个窗口恢复。
 	mock.timers.tick(86_400_000);
 	let host = await mount();
+	host.config.replyOnly = true;
 	const first = await host.connect(),
 		second = await host.connect();
 	for (const w of [first, second]) {

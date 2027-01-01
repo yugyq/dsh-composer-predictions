@@ -6,10 +6,13 @@ import { Config, legacyState, preferences } from "../src/host/preferences.ts";
 import { validRoute } from "../src/shared/preferences.ts";
 
 test("T14/T16 原生热配置默认开启，忽略旧模型配置", () => {
-	assert.deepEqual(preferences(Config({})), { enabled: true });
+	assert.deepEqual(preferences(Config({})), {
+		enabled: true,
+		replyOnly: false,
+	});
 	const route = { provider: "p", model: "m" };
-	const opt = Config({ enabled: false, route });
-	assert.deepEqual(preferences(opt), { enabled: false });
+	const opt = Config({ enabled: false, replyOnly: true, route });
+	assert.deepEqual(preferences(opt), { enabled: false, replyOnly: true });
 	assert.equal(validRoute({ ...route, provider: " " }), false);
 });
 test("T22 精确匹配旧版，禁用和未知状态不误判", () => {
