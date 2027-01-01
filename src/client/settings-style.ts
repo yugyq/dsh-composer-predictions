@@ -32,7 +32,24 @@ export const settingsStyle = `
 .cp-prefs .cp-toggle input:checked {background:var(--cp-accent);}
 .cp-prefs .cp-toggle input:checked::before {transform:translateX(15px);}
 .cp-prefs .cp-meter {display:flex;flex-wrap:wrap;gap:6px 20px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;margin-block:8px}
-.cp-prefs .cp-detail {border-top:1px solid var(--cp-line);padding-block:10px;overflow-wrap:anywhere}
+.cp-prefs .cp-detail {border-top:1px solid var(--cp-line);overflow-wrap:anywhere}
+.cp-prefs .cp-detail[open],.cp-prefs div.cp-detail {padding-bottom:12px}
+.cp-prefs .cp-detail > .cp-summary {display:grid;grid-template-columns:minmax(0,1fr) fit-content(54%) 12px; gap:12px; align-items:center; min-height:44px; padding:9px 4px; color:inherit;list-style:none;font-weight:500}
+.cp-prefs .cp-summary::-webkit-details-marker {display:none}
+.cp-prefs .cp-summary span:last-child {color:var(--cp-muted);font-weight:400;text-align:end;font-variant-numeric:tabular-nums}
+.cp-prefs .cp-summary::after {content:"";width:6px;height:6px;border:solid var(--cp-muted);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg)}
+.cp-prefs details[open] > .cp-summary::after {transform:rotate(45deg)}
+.cp-prefs .cp-cost {margin-bottom:4px}
+.cp-prefs .cp-range {display:inline-block;max-width:100%;font-weight:550}
+.cp-prefs .cp-row:has(.cp-keys){padding-block:10px}
+.cp-prefs .cp-detail[open] > .cp-summary {color:var(--cp-accent)}
+.cp-prefs .cp-detail[open] > .cp-meter {padding-inline:4px}
+.cp-prefs .cp-detail[open] > small {display:block;padding-inline:4px}
+@container cp-panel (max-width: 410px) {
+.cp-prefs .cp-detail > .cp-summary {grid-template-columns:1fr 12px;gap:2px 10px}
+.cp-prefs .cp-summary span:last-child {grid-column:1;text-align:start;font-size:12px}
+.cp-prefs .cp-summary::after {grid-column:2;grid-row:1 / 3}
+}
 .cp-prefs button {
   font:inherit; color:inherit; cursor:pointer; border:1px solid var(--cp-line);
   border-radius:var(--dsw-radius-sm,7px); padding:6px 10px; background:transparent; min-height:34px;
@@ -54,7 +71,7 @@ export const settingsStyle = `
 .cp-prefs .cp-track {height:4px; margin-top:8px; background:var(--cp-line); border-radius:8px; overflow:hidden;}
 .cp-prefs .cp-track span {display:block; height:100%; background:var(--cp-accent);}
 .cp-prefs .cp-counts {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); grid-column:1 / -1; gap:10px; border-top:1px solid var(--cp-line); padding-top:12px;}
-.cp-prefs .cp-foot {display:flex; flex-wrap:wrap; gap:4px 16px; color:var(--cp-muted); font-size:12px;}
+.cp-prefs .cp-foot {display:flex; flex-wrap:wrap; gap:4px 16px; padding-bottom:10px; color:var(--cp-muted); font-size:12px;}
 .cp-prefs .cp-actions {border-top:1px solid var(--cp-line); padding-top:14px;}
 .cp-prefs .cp-actions p {flex-basis:100%; margin:0;}
 .cp-prefs .cp-confirm {color:var(--dsw-alias-state-error,#d04343); font-weight:600;}

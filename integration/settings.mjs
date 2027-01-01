@@ -64,6 +64,7 @@ ctx.provide("connection", {
 					ok: true,
 					value: {
 						tasks: 2,
+feedback: { exact: 1, expanded: 0, different: 0, skipped: 0 },
 						timing: { early: 1, late: 1, under2: 2, under5: 0, slow: 0 },
 						latest: {
 							model: "example-model",
@@ -216,6 +217,12 @@ assert.ok(
 );
 assert.equal(select(), null);
 assert.ok(body().includes(copy.zh.unknownCost));
+assert.equal(document.querySelectorAll(".cp-summary").length, 3);
+assert.equal(
+	document.querySelector(".cp-summary").lastChild.textContent,
+	copy.zh.timeout,
+);
+assert.ok(!body().includes(copy.zh.amount + " " + copy.zh.unknownCost));
 assert.ok(body().includes("输出截断 0"));
 assert.equal(input().getAttribute("role"), "switch");
 assert.equal(input().getAttribute("aria-label"), copy.zh.title);

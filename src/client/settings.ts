@@ -45,9 +45,10 @@ const zh = {
 	ready: "已生成建议",
 	empty: "模型未给出建议",
 	skip: "条件不满足，已跳过",
-	timeout: "请求超时，冷却 60 秒后可再次触发",
+	cooldown: "冷却 60 秒后可再次触发，不会自动重试。",
+	timeout: "请求超时",
 	canceled: "任务已取消",
-	temporary: "临时失败，冷却 60 秒后可再次触发",
+	temporary: "临时失败",
 	limit: "供应商限流，请稍后再试",
 	capacity: "上下文过长或内容不受支持",
 	config: "请检查模型配置、登录状态和额度",
@@ -61,8 +62,7 @@ const zh = {
 	feedbackNote:
 		"仅在本机对比采纳后同一会话的下一条用户消息。保留率包含原样提交和完整保留建议的扩写。未观察到提交的不计入分母。",
 	replyOnly: "仅新回复后预测",
-	replyHint:
-		"只有新回复正常结束且输入框当时可用时才发起预测。浏览历史会话只恢复已有建议。已发出的请求仍可能计费。",
+	replyHint: "回复正常结束且输入框可用时才预测。打开历史会话只恢复已有建议。",
 	hint: "输入框为空时显示建议，采纳后由你发送。",
 	or: "或",
 	accept: "采纳",
@@ -110,7 +110,7 @@ const zh = {
 const en: Record<keyof typeof zh, string> = {
 	replyOnly: "Predict only after new replies",
 	replyHint:
-		"Start a prediction only when a new reply finishes normally and the composer is available. Browsing history only restores cached suggestions. Requests already sent may still incur charges.",
+		"Requires a completed reply and an available composer. Opening history only restores cached suggestions.",
 	clear: "Clear prediction cache",
 	reset: "Reset usage",
 	confirm: "Confirm",
@@ -140,9 +140,10 @@ const en: Record<keyof typeof zh, string> = {
 	ready: "Suggestion generated",
 	empty: "Model gave no suggestion",
 	skip: "Skipped because conditions were not met",
-	timeout: "Timed out. Eligible again after 60 seconds.",
+	cooldown: "Eligible after 60 seconds. No automatic retry.",
+	timeout: "Timed out",
 	canceled: "Task cancelled",
-	temporary: "Temporary failure. Eligible again after 60 seconds.",
+	temporary: "Temporary failure",
 	limit: "Rate limited. Try again later.",
 	capacity: "Context too long or unsupported content",
 	config: "Check model settings, sign-in and quota",
@@ -228,6 +229,14 @@ interface SettingsContext {
 }
 const ns = "composerQuillNext";
 const slot = "plugins.bundle.config";
+function detailHeading(title: string, value: string) {
+	return h(
+		"summary",
+		{ className: "cp-summary" },
+		h("span", null, title),
+		h("span", null, value),
+	);
+}
 function timingPanel(o: Overview, t: T) {
 	const last = o.latest;
 	const counts = o.timing;
@@ -236,7 +245,7 @@ function timingPanel(o: Overview, t: T) {
 	return h(
 		"details",
 		{ className: "cp-detail" },
-		h("summary", null, t("timing"), last && " · ", last && t(last.result)),
+		detailHeading(t("timing"), last ? t(last.result) : "—"),
 		last
 			? h(
 					"div",
@@ -245,6 +254,8 @@ function timingPanel(o: Overview, t: T) {
 					h("span", null, new Date(last.at).toLocaleString()),
 					h("span", null, last.provider, " / ", last.model),
 					h("span", null, Math.round(last.elapsed), " ms"),
+					(last.result === "timeout" || last.result === "temporary") &&
+						h("small", null, t("cooldown")),
 				)
 			: h("small", null, t("noTask")),
 		h(
@@ -271,7 +282,11 @@ function timingPanel(o: Overview, t: T) {
 					null,
 					t("distribution"),
 					" ",
-					[counts.under2, counts.under5, counts.slow].join(" / "),
+					h(
+						"span",
+						{ className: "cp-range" },
+						[counts.under2, counts.under5, counts.slow].join(" / "),
+					),
 				),
 		),
 		h("small", null, t("timingNote")),
@@ -284,7 +299,7 @@ function feedbackPanel(f: NonNullable<Overview["feedback"]>, t: T) {
 	return h(
 		"details",
 		{ className: "cp-detail" },
-		h("summary", null, t("afterAccept"), " · ", t("retention"), " ", rate),
+		detailHeading(t("afterAccept"), t("retention") + " " + rate),
 		h(
 			"div",
 			{ className: "cp-meter" },
@@ -300,11 +315,11 @@ function usagePanel(o: Overview, t: T) {
 	type Meter = Omit<Overview["groups"][number], "provider" | "model">;
 	const pct = (a: number, b: number) =>
 		b ? ((100 * a) / b).toFixed(1) + "%" : "—";
-	function summary(c: Meter) {
+	function amount(c: Meter) {
 		const money = new Map<string, number>();
 		for (const q of c.charges)
 			money.set(q.currency, (money.get(q.currency) ?? 0) + q.nano);
-		const cost = [...money]
+		return [...money]
 			.map(
 				([code, n]) =>
 					code +
@@ -312,6 +327,9 @@ function usagePanel(o: Overview, t: T) {
 					(n / 1e9).toLocaleString("en-US", { maximumFractionDigits: 9 }),
 			)
 			.join(" · ");
+	}
+	function summary(c: Meter) {
+		const cost = c === o ? undefined : amount(c);
 		return h(
 			"div",
 			{ className: "cp-meter" },
@@ -323,13 +341,12 @@ function usagePanel(o: Overview, t: T) {
 				c.measured ? c.input + c.read + c.write + " / " + c.output : "—",
 			),
 			h("span", null, t("hit"), " ", pct(c.knownRead, c.knownInput)),
-			h(
-				"span",
-				null,
-				t("amount"),
-				" ",
-				cost || (c.tasks ? t("unknownCost") : "—"),
-			),
+			cost !== undefined &&
+				h(
+					"span",
+					null,
+					cost ? t("amount") + " " + cost : c.tasks ? t("unknownCost") : "—",
+				),
 			h("span", null, t("covered"), " ", pct(c.priced, c.tasks)),
 			c.complete < c.measured && h("span", null, t("partial")),
 		);
@@ -417,28 +434,28 @@ function usagePanel(o: Overview, t: T) {
 			),
 		);
 	}
+	const cost = amount(o);
 	return h(
-		"div",
-		null,
+		"details",
+		{ className: "cp-detail" },
+		detailHeading(
+			t("details"),
+			cost ? t("amount") + " " + cost : o.tasks ? t("unknownCost") : "—",
+		),
 		summary(o),
-		h(
-			"details",
-			null,
-			h("summary", null, t("details")),
-			details(o),
-			diagnostics(),
-			...o.groups.map((g) =>
-				h(
-					"div",
-					{
-						className: "cp-detail",
-						key: JSON.stringify([g.provider, g.model]),
-					},
-					h("b", null, g.provider + " / " + g.model),
-					h("span", null, " · ", t("tasks"), " ", g.tasks),
-					summary(g),
-					details(g),
-				),
+		details(o),
+		diagnostics(),
+		...o.groups.map((g) =>
+			h(
+				"div",
+				{
+					className: "cp-detail",
+					key: JSON.stringify([g.provider, g.model]),
+				},
+				h("b", null, g.provider + " / " + g.model),
+				h("span", null, " · ", t("tasks"), " ", g.tasks),
+				summary(g),
+				details(g),
 			),
 		),
 	);
@@ -619,7 +636,7 @@ export function registerSettings(
 			h(
 				"div",
 				null,
-				h("div", null, t("cost")),
+				h("div", { className: "cp-cost" }, t("cost")),
 				h(
 					"details",
 					null,
