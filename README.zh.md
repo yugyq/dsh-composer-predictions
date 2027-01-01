@@ -2,14 +2,14 @@
 
 续笔 Next 在 DeepSeek Harness 空输入框中建议下一条消息。按 Tab 填入草稿，检查后自行发送。
 
-**自动预测默认开启，打开历史会话也可能计费。** 切换前停用旧版续笔。1.0.0 无法确认旧版状态时会暂停预测。新版仍在开发，暂不支持半句补写、整段改写和手动请求。测验前建议关闭自动预测，避免提前看到答案。
+**自动预测默认开启，打开历史会话也可能计费。** 切换前停用旧版续笔。Next 无法确认旧版状态时会暂停预测。新版仍在开发，暂不支持半句补写、整段改写和手动请求。测验前建议关闭自动预测，避免提前看到答案。
 
 ## 安装
 
 1. 在 [GitHub Releases](https://github.com/yugyq/dsh-composer-quill-next/releases) 确认已发布版本，下载对应的 `.tgz` 和 `SHA256SUMS`。源码压缩包不含编译产物。把安装包放在长期保留的目录中。
-2. 在下载目录用实际文件名替换示例，运行 PowerShell 命令 `Get-FileHash -Algorithm SHA256 -LiteralPath '.\dsh-composer-quill-next-1.0.0.tgz'`。与校验值不一致时停止安装。
+2. 在下载目录用实际文件名替换示例，运行 PowerShell 命令 `Get-FileHash -Algorithm SHA256 -LiteralPath '.\dsh-composer-quill-next-1.1.0.tgz'`。与校验值不一致时停止安装。
 3. 在 DSH **插件 → 添加插件** 中粘贴不带引号的完整路径。点击「安装」，核对包名和版本后点击「立即启用」。本地安装仍可能联网下载依赖。
-4. 仅当发布说明确认已上架 npm 后，才在添加插件时输入 `dsh-composer-quill-next`。指定版本使用 `dsh-composer-quill-next@<版本号>`。使用市场时核对作者、仓库及版本，搜不到时使用核验后的本地包。
+4. 通过 [npm](https://www.npmjs.com/package/dsh-composer-quill-next/v/1.1.0) 安装时，在添加插件处输入 `dsh-composer-quill-next@1.1.0`。使用市场时核对作者、仓库及版本，搜不到时使用核验后的本地包。
 
 切回旧版时，关闭自动预测，等待在途任务结束，停用 Next。保存草稿并记下附件，完整重启 DSH 后仅启用旧版，核对草稿和附件。两版独立保留设置。
 
