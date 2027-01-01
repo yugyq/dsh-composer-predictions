@@ -6,6 +6,7 @@ export class Round {
 	private controller = new AbortController();
 	private started = false;
 	private immediate = true;
+	onTyping?: (arrived: boolean) => void;
 	onTimeout?: () => void;
 	onInvalid?: () => void;
 	get running() {

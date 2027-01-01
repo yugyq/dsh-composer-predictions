@@ -1,7 +1,8 @@
 import type { Context } from "@deepseek-ai/cordis";
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import type { Session } from "@deepseek-ai/dsh-session";
-import { type Outcome, totals } from "./core/demand.ts";
+import type { Overview } from "./shared/contract.ts";
+import { type Outcome, totals, measureArrival } from "./core/demand.ts";
 import { Room } from "./core/room.ts";
 import { budgetMs, Round } from "./core/round.ts";
 import { startUsage } from "./core/usage.ts";
@@ -43,6 +44,7 @@ class Watch extends Room {
 export function apply(ctx: Context, config: Options = {}) {
 	const rooms = new Map<string, Watch>();
 	const state = new LocalState(ctx);
+	let latest: Overview["latest"];
 	const paused = new WeakMap<Agent, Set<unknown>>();
 	let active = true,
 		disposed = false,
@@ -118,11 +120,13 @@ export function apply(ctx: Context, config: Options = {}) {
 			await state.save();
 		}
 		if (op === "reset") {
+			latest = undefined;
 			state.stats = totals(state.stats.cycle + 1);
 			await state.save();
 		}
 		return {
 			...state.stats,
+			latest,
 			degraded: state.degraded,
 			blocked: [...state.records.values()].some((rec) => rec.kind === "config"),
 		};
@@ -226,6 +230,25 @@ export function apply(ctx: Context, config: Options = {}) {
 		}
 		const cycle = state.stats.cycle;
 		const meter = startUsage(state.stats, route);
+		const arrival = measureArrival(state.stats, () => {
+			void state.save();
+		});
+		task.onTyping = (arrived) => {
+			if (cycle === state.stats.cycle) arrival.typing(arrived);
+		};
+		const report = (
+			result: NonNullable<Overview["latest"]>["result"],
+			elapsed: number,
+		) => {
+			if (cycle === state.stats.cycle)
+				latest = {
+					provider: route.provider,
+					model: route.model,
+					at: Date.now(),
+					elapsed,
+					result,
+				};
+		};
 		let sent = 0,
 			official = false;
 		let finished = false;
@@ -234,16 +257,24 @@ export function apply(ctx: Context, config: Options = {}) {
 			"abort",
 			() => {
 				if (!finished) {
+					report("canceled", performance.now() - start);
 					settle();
 					void state.save();
 				}
 			},
 			{ once: true },
 		);
-		const finish = (out: Outcome) => {
+		const finish = (out: Outcome, timeout = false) => {
 			if (finished || signal.aborted || r.round !== task || disposed) return;
 			finished = true;
 			const output = settle();
+			const elapsed = performance.now() - start;
+			report(
+				timeout ? "timeout" : out.kind === "protocol" ? out.issue : out.kind,
+				elapsed,
+			);
+			if (out.kind === "ready" && cycle === state.stats.cycle)
+				arrival.complete();
 			state.finish(
 				id,
 				out.kind === "config" && info.anchor ? info.anchor.id : info.key,
@@ -251,7 +282,7 @@ export function apply(ctx: Context, config: Options = {}) {
 				route,
 				out,
 				cycle,
-				performance.now() - start,
+				elapsed,
 				output,
 			);
 			void state.save();
@@ -261,7 +292,7 @@ export function apply(ctx: Context, config: Options = {}) {
 				detach(id, r);
 			}
 		};
-		task.onTimeout = () => finish({ kind: "temporary" });
+		task.onTimeout = () => finish({ kind: "temporary" }, true);
 
 		state.records.set(id, { key: info.key, kind: "running" });
 		await state.save();
@@ -287,7 +318,7 @@ export function apply(ctx: Context, config: Options = {}) {
 			: undefined;
 		if (signal.aborted || r.round !== task) return;
 		if (!valid() && performance.now() - start >= budgetMs) {
-			finish({ kind: "temporary" });
+			finish({ kind: "temporary" }, true);
 			return;
 		}
 		const out = result && valid() ? result : { kind: "skip" as const };

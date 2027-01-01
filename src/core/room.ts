@@ -92,6 +92,10 @@ export async function* subscribe(
 				v.eligible = msg.eligible;
 				room?.update();
 				if (v.eligible) room?.onDemand?.();
+			} else if ("typing" in msg) {
+				const task = room?.round;
+				if (task?.id === msg.typing && !task.aborted)
+					task.onTyping?.(msg.arrived);
 			} else if ("shown" in msg) room?.onAction?.(msg.shown, "shown");
 			else room?.onAction?.(msg.accepted, "accepted");
 		}

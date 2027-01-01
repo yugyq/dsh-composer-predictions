@@ -4,6 +4,7 @@ import { z } from "zod";
 const request = z.strictObject({ sessionId: z.string().min(1) });
 const action = z.union([
 	z.strictObject({ eligible: z.boolean() }),
+	z.strictObject({ typing: z.string().min(1), arrived: z.boolean() }),
 	z.strictObject({ shown: z.string() }),
 	z.strictObject({ accepted: z.string() }),
 ]);
@@ -69,9 +70,42 @@ export const statistics = counters.extend({
 	failed: count,
 	protocol: count,
 	diagnostics: diagnostics.optional(),
+	timing: z
+		.strictObject({
+			under2: count,
+			under5: count,
+			slow: count,
+			early: count,
+			late: count,
+		})
+		.optional(),
 	elapsed: count,
 });
 const overview = statistics.extend({
+	latest: z
+		.strictObject({
+			model: z.string(),
+			provider: z.string(),
+			at: count,
+			elapsed: count,
+			result: z.enum([
+				"ready",
+				"empty",
+				"skip",
+				"timeout",
+				"canceled",
+				"temporary",
+				"limit",
+				"capacity",
+				"config",
+				"json",
+				"body",
+				"ending",
+				"tool",
+				"truncated",
+			]),
+		})
+		.optional(),
 	degraded: z.boolean(),
 	blocked: z.boolean(),
 });
