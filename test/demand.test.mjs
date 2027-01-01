@@ -36,17 +36,12 @@ test("T15 展示、采纳跨客户端去重，同文新建议独立计数，跨�
 	d.action("A", "r3", "shown");
 	assert.deepEqual(d.stats, totals(1));
 });
-test("T13/T17 拒绝与 null 不因清缓存、重开或换模型自动解除", () => {
-	for (const out of [suggestion, { kind: "empty" }]) {
-		const d = new Demand();
-		done(d, out);
-		d.action("A", "r", "reject");
-		d.clear();
-		assert.equal(can(d, other), false);
-		assert.equal(d.canStart("A", "changed", other), true);
-		assert.equal(d.stats.failed, 0);
-		assert.ok(!JSON.stringify([...d.records]).includes(suggestion.text));
-	}
+test("T17 正常空建议不因清缓存或切换模型重试", () => {
+	const d = new Demand();
+	done(d, { kind: "empty" });
+	d.clear();
+	assert.equal(can(d, other), false);
+	assert.equal(d.canStart("A", "changed", other), true);
 });
 test("T08/T10 协议失败仅限制原模型，不计作 null 或时间冷却", () => {
 	const d = new Demand();
@@ -271,8 +266,12 @@ function fixtureState(unit) {
 		}),
 	});
 }
-test("T04/T15 单条坏记录不影响其他会话、拒绝或统计", async () => {
-	const stats = { ...totals(), tasks: 7 };
+test("T04/T15 旧拒绝记录转换为空建议，不丢失其他会话或历史统计", async () => {
+	const stats = {
+		...totals(),
+		tasks: 7,
+		feedback: { exact: 2, expanded: 1, different: 0, dismissed: 4 },
+	};
 	const records = [
 		["one", { key: "K", kind: "rejected" }],
 		["bad", { kind: "ready", text: 42 }],
@@ -291,7 +290,16 @@ test("T04/T15 单条坏记录不影响其他会话、拒绝或统计", async () 
 	assert.deepEqual([...state.records.keys()], ["one", "two"]);
 	await state.save();
 	await state.close();
-	assert.deepEqual(saved.records, [records[0], records[2]]);
+	assert.deepEqual(saved.records, [
+		["one", { key: "K", kind: "empty" }],
+		records[2],
+	]);
+	assert.deepEqual(saved.stats.feedback, {
+		exact: 2,
+		expanded: 1,
+		different: 0,
+		skipped: 0,
+	});
 });
 test("T04 读取失败或未知格式时仅内存运行，不覆盖原存储，仍释放句柄", async () => {
 	for (const loadAll of [
@@ -343,20 +351,61 @@ test("T03/T04 加载期间会话内容变化，过期缓存不能随读取结果
 	assert.deepEqual([...state.records.keys()], ["B"]);
 	assert.deepEqual(saved.records, [...state.records]);
 });
-test("T15/T18 同一结果另一窗口先拒绝，迟到的有效采纳按周期只计一次且不恢复正文", () => {
+test("先入队再采纳，跨轮去重且不恢复正文", () => {
 	const d = new Demand();
 	done(d, suggestion);
-	d.action("A", "r", "reject");
-	assert.equal(d.action("A", "wrong", "accepted"), false);
+	d.action("A", "r", "shown");
+	const input = [
+		{
+			source: { kind: "user" },
+			content: [{ type: "text", text: "相同内容，再补充" }],
+		},
+	];
+	assert.ok(d.observeSubmission("A", input));
+	assert.equal(d.stats.feedback.skipped, 1);
+	assert.equal(d.observeSubmission("A", input), false);
+	d.records.delete("A");
+	done(d, suggestion, "new");
+	assert.equal(d.action("B", "r", "accepted"), false);
 	assert.ok(d.action("A", "r", "accepted"));
 	assert.equal(d.action("A", "r", "accepted"), false);
-	assert.equal(d.records.get("A").kind, "rejected");
-	assert.ok(!("text" in d.records.get("A")));
-	assert.deepEqual([d.stats.shown, d.stats.accepted], [1, 1]);
-	d.stats = totals(1);
-	assert.equal(d.action("A", "r", "shown"), false);
+	assert.equal(d.records.get("A").accepted, false);
+	assert.deepEqual(
+		[
+			d.stats.shown,
+			d.stats.accepted,
+			d.stats.feedback.skipped,
+			d.stats.feedback.expanded,
+		],
+		[1, 1, 0, 1],
+	);
 });
-
+test("迟到的展示和采纳可在入队后对账，清缓存阻断后续通知", () => {
+	const d = new Demand();
+	const input = [
+		{
+			source: { kind: "user" },
+			content: [{ type: "text", text: suggestion.text }],
+		},
+	];
+	for (const id of ["a", "b"]) {
+		done(d, suggestion, id);
+		d.observeSubmission("A", input);
+		d.records.delete("A");
+		d.action("A", id, "shown");
+		if (id === "b") d.clear();
+		d.action("A", id, "accepted");
+	}
+	assert.deepEqual(
+		[
+			d.stats.shown,
+			d.stats.accepted,
+			d.stats.feedback.skipped,
+			d.stats.feedback.exact,
+		],
+		[2, 1, 1, 1],
+	);
+});
 test("T19 内容和参数不兼容不会触发临时冷却后的重试", () => {
 	for (const code of ["UNSUPPORTED_OPTION", "UNSUPPORTED_CONTENT"]) {
 		const d = new Demand();
@@ -445,7 +494,6 @@ test("采纳后只对比同会话首条人工提交，重复入队与恢复不�
 	]) {
 		done(d, suggestion, id);
 		d.action("A", id, "shown");
-		assert.equal(d.observeSubmission("A", [input(text)]), false);
 		d.action("A", id, "accepted");
 		assert.equal(d.observeSubmission("B", [input(text)]), false);
 		assert.equal(d.observeSubmission("A", [input(text, "retry")]), false);
@@ -460,23 +508,20 @@ test("采纳后只对比同会话首条人工提交，重复入队与恢复不�
 		exact: 1,
 		expanded: 1,
 		different: 1,
-		dismissed: 0,
+		skipped: 0,
 	});
 	assert.ok(!JSON.stringify([...b.records]).includes("换个话题"));
 });
-test("Esc 同一建议只计一次，重置后旧建议不回填", () => {
+test("重置后旧建议与迟到通知不回填", () => {
 	const d = new Demand();
-	done(d, suggestion);
-	d.action("A", "r", "reject");
-	d.action("A", "r", "reject");
-	assert.equal(d.stats.feedback.dismissed, 1);
 	done(d, suggestion, "new");
-	d.action("A", "new", "accepted");
+	d.action("A", "new", "shown");
+	d.observeSubmission("A", [{ source: { kind: "user" }, content: [] }]);
 	d.stats = totals(1);
 	assert.equal(
 		d.observeSubmission("A", [{ source: { kind: "user" }, content: [] }]),
 		false,
 	);
-	d.action("A", "new", "reject");
+	assert.equal(d.action("A", "new", "accepted"), false);
 	assert.deepEqual(d.stats.feedback, totals().feedback);
 });

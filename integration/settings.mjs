@@ -215,7 +215,7 @@ assert.equal(document.querySelector("details").open, false);
 assert.ok(body().includes(copy.zh.cost));
 assert.deepEqual(
 	[...document.querySelectorAll("kbd")].map((k) => k.textContent),
-	["Tab", "→", "Esc"],
+	["Tab", "→"],
 );
 assert.equal(document.querySelector(".cp-track span").style.width, "50%");
 assert.deepEqual(

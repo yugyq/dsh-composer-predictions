@@ -4,7 +4,6 @@ import { z } from "zod";
 const request = z.strictObject({ sessionId: z.string().min(1) });
 const action = z.union([
 	z.strictObject({ eligible: z.boolean() }),
-	z.strictObject({ reject: z.string() }),
 	z.strictObject({ shown: z.string() }),
 	z.strictObject({ accepted: z.string() }),
 ]);
@@ -64,7 +63,7 @@ export const statistics = counters.extend({
 			exact: count,
 			expanded: count,
 			different: count,
-			dismissed: count,
+			skipped: count,
 		})
 		.optional(),
 	failed: count,

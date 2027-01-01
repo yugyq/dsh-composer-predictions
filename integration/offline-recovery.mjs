@@ -160,9 +160,9 @@ try {
 	const report = await first.owner.manage("inspect");
 	assert.equal(report.shown, 1);
 	assert.equal(report.accepted, 1);
-	await first.send({ reject: "r" });
-	assert.equal(second.latest().text, null);
 	await first.owner.manage("clear");
+	await settle();
+	assert.equal(second.latest().text, null);
 	await host.close();
 	host = await mount();
 	let client = await host.connect();

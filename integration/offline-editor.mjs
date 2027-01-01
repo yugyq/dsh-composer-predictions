@@ -228,12 +228,10 @@ try {
 		fire("compositionend");
 	});
 	visible(suggestion);
-	await act(async () => {
-		assert.equal(press("Escape"), true);
-		assert.equal(press("ArrowRight"), false);
-	});
-	visible("");
-	assert.deepEqual(sent.at(-1), { reject: "id1" });
+	const beforeEscape = sent.length;
+	assert.equal(press("Escape"), false);
+	visible(suggestion);
+	assert.equal(sent.length, beforeEscape);
 	const resumed = channel;
 	await render("b");
 	assert.ok(resumed.signal.aborted);
@@ -242,8 +240,7 @@ try {
 	visible("B");
 	await render();
 	await frame("id1", suggestion);
-	visible("");
-	assert.deepEqual(sent.at(-1), { reject: "id1" });
+	visible(suggestion);
 	await frame("id3", "fresh");
 	visible("fresh");
 	ed.focus();
@@ -254,7 +251,7 @@ try {
 	assert.deepEqual(insertions, ["fresh", "Tab sample"]);
 	assert.ok(sent.some((a) => a.shown === "id1"));
 	assert.ok(sent.some((a) => a.accepted === "id4"));
-	// Host 暂停后发送空快照，客户端必须撤下建议并停止拦截采纳和拒绝快捷键。
+	// Host 暂停后发送空快照，客户端必须撤下建议并停止拦截采纳快捷键。
 	await frame("pause", "暂停前");
 	visible("暂停前");
 	ed.focus();
@@ -288,13 +285,10 @@ try {
 	for (const action of sent)
 		assert.ok(
 			Object.keys(action).length === 1 &&
-				("eligible" in action ||
-					"reject" in action ||
-					"shown" in action ||
-					"accepted" in action),
+				("eligible" in action || "shown" in action || "accepted" in action),
 		);
 	console.log(
-		"PASS T12/T13/T18 editor guards, cache, dismissal, paused frame, switch and resubscribe",
+		"PASS T12/T13/T18 editor guards, cache, Escape passthrough, paused frame, switch and resubscribe",
 	);
 } finally {
 	await act(async () => root.unmount());

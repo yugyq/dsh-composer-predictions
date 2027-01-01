@@ -79,7 +79,6 @@ Next uses the last eligible main request’s provider, model and reasoning effor
 | Action | Control |
 | --- | --- |
 | Accept into the draft | Focus the empty composer and press <kbd>Tab</kbd> or <kbd>→</kbd> |
-| Dismiss this suggestion | <kbd>Esc</kbd> |
 | Undo acceptance | <kbd>Ctrl</kbd> + <kbd>Z</kbd> |
 | Write your own | Type or attach a file. Clear the composer to restore an eligible suggestion. |
 
@@ -117,7 +116,7 @@ No retirement date has been set for legacy Quill. Sending unsent drafts to a mod
 <details>
 <summary>Why doesn't it finish a sentence I'm typing?</summary>
 
-Quill Next predicts a complete follow-up. Draft text, attachments and references hide suggestions. Even in an empty composer, you may see nothing if the model skips a suggestion, a recent valid request is unavailable, or you dismissed the suggestion for this context.
+Quill Next predicts a complete follow-up. Draft text, attachments and references hide suggestions. Even in an empty composer, you may see nothing if the model skips a suggestion or a recent valid request is unavailable.
 
 </details>
 

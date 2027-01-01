@@ -31,11 +31,11 @@ The plugin does not send unsent draft text to the Host, execute suggested tools 
 
 Open Quill Next in the DSH plugin manager and select **Settings**. Turn off **Predict the next message** to stop predictions, or disable the plugin. The plugin does not manage credentials.
 
-With an empty focused composer, Tab or Right Arrow accepts without sending. Use Ctrl+Z for native undo. Typing or attaching a file hides the suggestion until cleared. Escape dismisses it.
+With an empty focused composer, Tab or Right Arrow accepts without sending. Use Ctrl+Z for native undo. Typing or attaching a file hides the suggestion until cleared. Ignore a suggestion by typing normally. Esc stays available to DSH.
 
 Predictions run only when Next can reliably confirm that legacy Quill is not enabled. When legacy Quill is explicitly enabled, Next pauses and shows a conflict notice in Settings, then rechecks after Quill is disabled. When the Host cannot confirm legacy status (for example, the Loader service is unavailable, the query fails or the switch is unclear), Next also pauses and shows a separate notice. Check DSH plugin state or reopen DSH and this settings page; Next resumes automatically once legacy Quill is confirmed disabled. This protection is not included in the published v1.0.0-alpha.1 release; when using that version, still confirm that legacy Quill is disabled. If the settings page cannot read Host status, it reports that it cannot confirm whether predictions are paused; this does not mean the Host is paused, so reopen Settings to check again. No Quill files, settings or links are modified.
 
-The plugin stores the latest valid result and deduplication state per conversation and aggregate statistics locally through DSH. Dismissals and explicit empty results suppress further predictions for that context. A temporary failure requires a new trigger after a 60-second cooldown. Reopening or accepting the same result again does not inflate counts.
+The plugin stores the latest valid result and deduplication state per conversation and aggregate statistics locally through DSH. Explicit empty results suppress further predictions for that context. A temporary failure requires a new trigger after a 60-second cooldown. Reopening or accepting the same result again does not inflate counts.
 
 On the tested Windows DSH 0.4.1-alpha.1 environment, stopping generation triggers a fresh eligibility check. If no verifiable assistant reply exists (for example, stopping before the first token), no prediction may appear. Other versions and platforms have not been verified.
 
@@ -43,7 +43,7 @@ In controlled acceptance on Windows DSH 0.4.1-alpha.1, two consecutive automatic
 
 Usage and cost details split known output tokens into successful tasks (including null), failures and unclassified usage (including historical data and cancellations). Protocol failures count once by first detected cause. Only explicit output-limit events count as truncation, with a subset for caps lowered by DSH. Past failures remain unclassified. Diagnostics store aggregate counts only.
 
-Disabling predictions retains the cache. Clearing the cache cancels tasks but keeps dismissals, empty results, protocol failures and cooldowns. It does not trigger a new call. Resetting statistics only affects new tasks. A DSH storage change triggers cleanup only when DSH confirms that the conversation is gone. If loading fails or the snapshot format is unknown, the plugin leaves the original file intact and works in memory. After restart, records may be lost, calls repeated or stale suggestions restored.
+Disabling predictions retains the cache. Clearing the cache cancels tasks but keeps empty results, protocol failures and cooldowns. It does not trigger a new call. Resetting statistics only affects new tasks. A DSH storage change triggers cleanup only when DSH confirms that the conversation is gone. If loading fails or the snapshot format is unknown, the plugin leaves the original file intact and works in memory. After restart, records may be lost, calls repeated or stale suggestions restored.
 
 On the tested Windows DSH 0.4.1-alpha.1 environment, an ordinary restart restores draft text and file references, but unsent local attachments do not survive. Other versions and platforms have not been verified. Before a full exit, save or note files that still need to be attached, then re-add and verify them after restart. Do not send a draft just to preserve an attachment.
 
