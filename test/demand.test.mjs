@@ -105,16 +105,16 @@ test("T19 冷却按独立供应商配置取最晚截止，配置异常仅阻止�
 	assert.equal(failureOf({ code: "CONTEXT_WINDOW_EXCEEDED" }).kind, "capacity");
 });
 function storage() {
-	let global,
-		broken = false;
+	const disk = new Map();
+	let broken = false;
 	const kv = {
 		open: async (descriptor) => {
-			assert.equal(descriptor.name, "composer_quill_next");
+			const { name } = descriptor;
 			return {
-				loadAll: async () => ({ global: structuredClone(global) }),
+				loadAll: async () => ({ global: structuredClone(disk.get(name)) }),
 				setGlobal: async (data) => {
 					if (broken) throw Error("storage");
-					global = structuredClone(data);
+					disk.set(name, structuredClone(data));
 				},
 				close: async () => {},
 			};
@@ -264,13 +264,115 @@ test("T01 空闲证明不完整时不预测", () => {
 	};
 	assert.equal(idle(ctx, a, paused), false);
 });
-function fixtureState(unit) {
+function fixtureState(
+	unit,
+	extra = {
+		loadAll: async () => ({}),
+		setGlobal: async () => {},
+		close: async () => {},
+	},
+) {
 	return new LocalState({
 		get: () => ({
-			backend: { get: () => ({ kv: { open: async () => unit } }) },
+			backend: {
+				get: () => ({
+					kv: {
+						open: async ({ name }) =>
+							name === "composer_quill_next" ? unit : extra,
+					},
+				}),
+			},
 		}),
 	});
 }
+test("降级可读取主统计与已对比建议，再升级只恢复同一周期的扩展数据", async () => {
+	function unit() {
+		return {
+			global: undefined,
+			async loadAll() {
+				return { global: structuredClone(this.global) };
+			},
+			async setGlobal(value) {
+				this.global = value;
+			},
+			async close() {},
+		};
+	}
+	const core = unit(),
+		extra = unit();
+	const state = fixtureState(core, extra);
+	await state.loaded;
+	done(state, suggestion);
+	state.action("A", "r", "accepted");
+	state.observeQueue(
+		"A",
+		{
+			target: "next-turn",
+			start: 0,
+			inserted: [
+				{
+					source: { kind: "user" },
+					content: [{ type: "text", text: suggestion.text }],
+				},
+			],
+		},
+		true,
+	);
+	await state.save();
+	await state.close();
+	assert.equal("feedback" in core.global.stats, false);
+	assert.equal("timing" in core.global.stats, false);
+	assert.deepEqual(core.global.records[0][1], {
+		kind: "ready",
+		key: "K",
+		id: "r",
+		text: suggestion.text,
+		cycle: 0,
+		shown: true,
+		accepted: true,
+	});
+	assert.equal(JSON.stringify(extra.global).includes(suggestion.text), false);
+	core.global.stats.tasks = 8;
+	const reopened = fixtureState(core, extra);
+	await reopened.loaded;
+	assert.equal(reopened.stats.tasks, 8);
+	assert.equal(reopened.stats.feedback.exact, 1);
+	assert.equal(reopened.records.get("A").queued.index, 0);
+	await reopened.close();
+	core.global.stats.cycle++;
+	core.global.records = [];
+	const reset = fixtureState(core, extra);
+	await reset.loaded;
+	assert.equal(reset.records.size, 0);
+	assert.equal(reset.stats.feedback.exact, 0);
+	assert.equal(reset.stats.timing.under2, 0);
+	await reset.close();
+});
+test("扩展数据无法识别时保留原件，主缓存仍能写入", async () => {
+	let main,
+		extraWrites = 0;
+	const state = fixtureState(
+		{
+			loadAll: async () => ({}),
+			setGlobal: async (value) => {
+				main = value;
+			},
+			close: async () => {},
+		},
+		{
+			loadAll: async () => ({ global: { format: 99 } }),
+			setGlobal: async () => extraWrites++,
+			close: async () => {},
+		},
+	);
+	await state.loaded;
+	done(state, suggestion);
+	await state.save();
+	assert.equal(state.degraded, true);
+	assert.equal(main.records[0][1].text, suggestion.text);
+	assert.equal(extraWrites, 0);
+	await state.close();
+});
 test("T04/T15 旧拒绝记录转换为空建议，不丢失其他会话或历史统计", async () => {
 	const stats = {
 		...totals(),
@@ -299,7 +401,8 @@ test("T04/T15 旧拒绝记录转换为空建议，不丢失其他会话或历史
 		["one", { key: "K", kind: "empty" }],
 		records[2],
 	]);
-	assert.deepEqual(saved.stats.feedback, {
+	assert.equal(saved.stats.feedback, undefined);
+	assert.deepEqual(state.stats.feedback, {
 		exact: 2,
 		expanded: 1,
 		different: 0,

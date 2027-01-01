@@ -130,13 +130,20 @@ c.provide("storage", {
 	backend: {
 		get: () => ({
 			kv: {
-				open: async () => ({
-					loadAll: async () => ({ global: persisted }),
-					setGlobal: async (data) => {
-						persisted = data;
-					},
-					close: async () => {},
-				}),
+				open: async ({ name }) =>
+					name === "composer_quill_next_metrics"
+						? {
+								loadAll: async () => ({}),
+								setGlobal: async () => {},
+								close: async () => {},
+							}
+						: {
+								loadAll: async () => ({ global: persisted }),
+								setGlobal: async (data) => {
+									persisted = data;
+								},
+								close: async () => {},
+							},
 			},
 		}),
 	},

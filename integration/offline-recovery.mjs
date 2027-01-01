@@ -86,13 +86,20 @@ async function mount(persistence) {
 		backend: {
 			get: () => ({
 				kv: {
-					open: async () => ({
-						loadAll: async () => ({ global: structuredClone(stored) }),
-						setGlobal: async (value) => {
-							stored = value;
-						},
-						close: async () => {},
-					}),
+					open: async ({ name }) =>
+						name === "composer_quill_next_metrics"
+							? {
+									loadAll: async () => ({}),
+									setGlobal: async () => {},
+									close: async () => {},
+								}
+							: {
+									loadAll: async () => ({ global: structuredClone(stored) }),
+									setGlobal: async (value) => {
+										stored = value;
+									},
+									close: async () => {},
+								},
 				},
 			}),
 		},
