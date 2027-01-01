@@ -23,7 +23,7 @@ These examples illustrate a design trade-off. We have yet to measure the quality
 1. **Choose the model.** Next follows the provider, model and reasoning effort of the last eligible main request. Changing the model selector alone may leave predictions on the previous model. To compare results, complete a main request with the new model first. Next has no separate prediction model selector.
 2. **Check eligibility.** A normal reply can trigger a prediction immediately when conditions are met. Opening history, restoring a window, restarting or re-enabling predictions can also trigger a request, usually after 500 ms of continuous eligibility. New suggestions can be generated for less than 24 hours after the last eligible main request ends. Predictions pause when legacy Quill status is unclear.
 3. **Make a separate model call.** Next appends its prediction instruction to the model-visible messages DSH provides. It stays outside the agent loop, runs no tools requested by the prediction and adds nothing to the main conversation. Each task has a 10-second budget and a 4,096-token output limit.
-4. **Show or hide the result.** Windows sharing a host can share one prediction for the same conversation and context. Typing hides the suggestion and preserves your draft. After you press Esc or the model explicitly returns null, Next skips further generation for that context. Switching chats can leave a request running and billable.
+4. **Show or hide the result.** Windows sharing a host can share one prediction for the same conversation and context. Typing hides the suggestion and preserves your draft. Clearing the composer can restore the suggestion. Esc stays available to DSH. If the model explicitly returns null, Next skips further generation for that context. Switching chats can leave a request running and billable.
 
 ## Caching and costs
 
@@ -58,9 +58,9 @@ Timing ran from forwarding each request until its stream ended. The test used sh
 
 ## Submissions after acceptance
 
-Expand **Submissions after acceptance** in Usage. Acceptance means the suggestion was inserted. Quill compares it locally with the next user message queued in the same chat, once per suggestion. It compares text only, ignoring attachments and surrounding whitespace. Full text retained is the share of compared messages that keep the suggestion unchanged or include it in full with added text. Different text may indicate a topic change. Explicit Esc dismissals are counted separately.
+Expand **Submissions after acceptance** in Usage. Acceptance means the suggestion was inserted. Quill compares it locally with the next user message queued in the same chat, once per suggestion. It compares text only, ignoring attachments and surrounding whitespace. Full text retained is the share of compared messages that keep the suggestion unchanged or include it in full with added text. Different text may indicate a topic change. Submitted without accepting counts shown suggestions followed by a user submission without an acceptance event. Switching chats alone does not count.
 
-A submission can count even if later cancelled. Clearing the cache, disabling predictions, switching windows or receiving a submission before the acceptance event can prevent a comparison. Missing comparisons are excluded. No historical data is backfilled. The new metrics store only counts and a deduplication flag. They do not retain user messages or read unsent drafts.
+A submission can count even if later cancelled. If a submission arrives first, Quill keeps the comparison category in memory for the latest submission per chat, up to 64 chats. Late acceptance events can correct the counts without restoring old suggestions. Restarts, clearing the cache, disabling predictions or lost events can prevent a comparison. Missing comparisons are excluded. No historical data is backfilled. The new metrics store only counts and a deduplication flag. They do not retain user messages or read unsent drafts.
 
 ## Privacy and data flow
 

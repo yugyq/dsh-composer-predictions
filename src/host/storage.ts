@@ -27,7 +27,8 @@ type Storage = {
 const key = z.string().min(1),
 	n = z.number().nonnegative();
 const record = z.union([
-	z.strictObject({ key, kind: z.enum(["running", "empty", "rejected"]) }),
+	z.strictObject({ key, kind: z.enum(["running", "empty"]) }),
+	z.strictObject({ key, kind: z.literal("rejected") }),
 	z.strictObject({
 		key,
 		kind: z.enum(["protocol", "capacity", "config"]),
@@ -51,7 +52,22 @@ const entry = z.tuple([key, record]);
 const saved = z.strictObject({
 	format: z.literal(2),
 	records: z.array(z.unknown()),
-	stats: statistics,
+	// 兼容旧快照。主动拒绝与未采纳提交语义不同，不混计。
+	stats: statistics.extend({
+		feedback: z
+			.union([
+				statistics.shape.feedback.unwrap(),
+				z
+					.strictObject({ exact: n, expanded: n, different: n, dismissed: n })
+					.transform(({ exact, expanded, different }) => ({
+						exact,
+						expanded,
+						different,
+						skipped: 0,
+					})),
+			])
+			.optional(),
+	}),
 });
 export class LocalState extends Demand {
 	private unit: Unit | undefined;
@@ -91,7 +107,14 @@ export class LocalState extends Demand {
 			const result = saved.parse(data);
 			for (const raw of result.records) {
 				const parsed = entry.safeParse(raw);
-				if (parsed.success) this.records.set(...parsed.data);
+				if (parsed.success) {
+					const [id, rec] = parsed.data;
+					// 旧拒绝记录继续抑制同一上下文的重复请求。
+					this.records.set(
+						id,
+						rec.kind === "rejected" ? { key: rec.key, kind: "empty" } : rec,
+					);
+				}
 			}
 			this.stats = {
 				...result.stats,

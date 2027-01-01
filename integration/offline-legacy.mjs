@@ -346,14 +346,10 @@ try {
 	await sleep(150);
 	assert.equal(requests.length, 3);
 
-	// 拒绝状态与统计在暂停恢复后保留。
-	await writer.write({ reject: secondId });
-	await settle();
-	await waitFor(() => text() === null, "reject applied");
-	await settle();
+	// 暂停恢复保留建议和统计。
 	const before = await owner.manage("inspect");
 	entries = () => {
-		throw new Error("fault after reject");
+		throw new Error("fault after restore");
 	};
 	await notify();
 	assert.equal(owner.availability(), "unknown");
@@ -361,13 +357,13 @@ try {
 	await notify();
 	await sleep(700);
 	await settle();
-	assert.equal(text(), null, "拒绝后恢复不得重新请求");
+	assert.equal(text(), "第二次建议", "恢复时复用已有建议");
 	assert.equal(requests.length, 3);
 	const after = await owner.manage("inspect");
-	assert.deepEqual(after, before, "暂停恢复不得改动拒绝状态与统计");
+	assert.deepEqual(after, before, "暂停恢复不得改动统计");
 	assert.equal(owner.availability(), "clear");
 	console.log(
-		"PASS Q1 loader absence/late start/fault/conflict/unknown/recovery/in-flight/reject/user-off",
+		"PASS Q1 loader absence/late start/fault/conflict/unknown/recovery/in-flight/restore/user-off",
 	);
 } finally {
 	life.abort();

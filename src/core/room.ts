@@ -12,7 +12,7 @@ export class Room {
 	onDemand?: () => void;
 	onIdle?: () => void;
 	onEmpty?: () => void;
-	onAction?: (id: string, action: "shown" | "accepted" | "reject") => void;
+	onAction?: (id: string, action: "shown" | "accepted") => void;
 	get eligible() {
 		return this.enabled && [...this.viewers].some((v) => v.eligible);
 	}
@@ -46,6 +46,8 @@ export class Room {
 		this.round = round;
 		this.publish();
 		this.update();
+		// 最后一个订阅已离开时，任务可能因新轮次或清缓存而被取消。
+		if (!round && !this.viewers.size) this.onEmpty?.();
 	}
 	dispose() {
 		this.replace();
@@ -88,11 +90,6 @@ export async function* subscribe(
 				v.eligible = msg.eligible;
 				room?.update();
 				if (v.eligible) room?.onDemand?.();
-			} else if ("reject" in msg) {
-				if (room?.round?.text && room.round.id === msg.reject) {
-					room.onAction?.(msg.reject, "reject");
-					room.replace();
-				}
 			} else if ("shown" in msg) room?.onAction?.(msg.shown, "shown");
 			else room?.onAction?.(msg.accepted, "accepted");
 		}

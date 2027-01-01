@@ -453,8 +453,8 @@ async function run(mode) {
 		state.draftRev++;
 		render();
 		await until(() => eligible && placeholder.textContent === good);
-		assert.equal(key("Escape"), true);
-		await until(() => !placeholder.textContent && !frames.at(-1).id);
+		assert.equal(key("Escape"), false);
+		assert.equal(placeholder.textContent, good);
 		await wait(525);
 	} else {
 		if (mode === "cancel") {
@@ -473,7 +473,7 @@ async function run(mode) {
 			if (mode === "timeout") assert.ok(abort >= 9800 && abort < 10140);
 		}
 	}
-	assert.equal(await cached(), null);
+	assert.equal(await cached(), mode === "normal" ? good : null);
 	assert.equal(trace.prepare, before + 1);
 	assert.equal(trace.dispatch, before + 1);
 	assert.deepEqual(baseline(), snapshot);

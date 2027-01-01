@@ -23,8 +23,7 @@ const zh = {
 	reset: "重置使用统计",
 	confirm: "确认",
 	cancel: "取消",
-	clearNote:
-		"清除全部会话中的建议并取消预测任务？将保留拒绝、无建议和冷却记录。",
+	clearNote: "清除全部会话中的建议并取消预测任务？将保留无建议和冷却记录。",
 	resetNote: "开始新的统计周期？已有建议和配置不会改变。",
 	degraded:
 		"本地保存不可用，重启后记录可能丢失或已清除的建议可能恢复。请检查存储后重试。",
@@ -41,13 +40,12 @@ const zh = {
 	expanded: "保留并扩写",
 	different: "内容不同",
 	retention: "全文保留率",
-	dismissed: "主动拒绝",
+	skipped: "展示后未采纳便提交",
 	feedbackNote:
 		"仅在本机对比采纳后同一会话的下一条用户消息。保留率包含原样提交和完整保留建议的扩写。未观察到提交的不计入分母。",
 	hint: "输入框为空时显示建议，采纳后由你发送。",
 	or: "或",
 	accept: "采纳",
-	dismiss: "拒绝",
 	scope: "查看数据范围与隐私说明",
 	cost: "默认开启，可能额外收费。切换模型后，在下一次主请求前仍可能使用原供应商。",
 	hit: "缓存命中率",
@@ -95,7 +93,7 @@ const en: Record<keyof typeof zh, string> = {
 	confirm: "Confirm",
 	cancel: "Cancel",
 	clearNote:
-		"Remove suggestions for all conversations and cancel predictions? Dismissals, empty results and cooldowns remain.",
+		"Remove suggestions for all conversations and cancel predictions? Empty results and cooldowns remain.",
 	resetNote:
 		"Start a new reporting period? Suggestions and settings stay unchanged.",
 	degraded:
@@ -114,13 +112,12 @@ const en: Record<keyof typeof zh, string> = {
 	expanded: "Extended",
 	different: "Different text",
 	retention: "Full text retained",
-	dismissed: "Dismissed",
+	skipped: "Submitted without accepting",
 	feedbackNote:
 		"Compared locally with the next user message in the same chat. Retention includes unchanged suggestions and those kept in full with added text. Unobserved submissions are excluded.",
 	hint: "Suggestions appear in an empty composer. You decide when to send.",
 	or: "or",
 	accept: "Accept",
-	dismiss: "Dismiss",
 	scope: "Data sharing and privacy",
 	cost: "On by default. Extra charges may apply. Until the next main request, predictions may still use the previous provider.",
 	hit: "Cache hit rate",
@@ -522,8 +519,6 @@ export function registerSettings(
 								t("or"),
 								h("kbd", null, "→"),
 								t("accept"),
-								h("kbd", null, "Esc"),
-								t("dismiss"),
 							),
 						),
 					),
@@ -593,7 +588,7 @@ export function registerSettings(
 						{ className: "cp-foot" },
 						h("span", null, t("failures"), " ", overview.failed),
 						overview.feedback &&
-							h("span", null, t("dismissed"), " ", overview.feedback.dismissed),
+							h("span", null, t("skipped"), " ", overview.feedback.skipped),
 					),
 					overview.feedback && feedbackPanel(overview.feedback, t),
 					usagePanel(overview, t),

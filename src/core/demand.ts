@@ -12,7 +12,7 @@ export type Outcome =
 	| { kind: "protocol"; issue: ProtocolIssue; reduced?: boolean }
 	| { kind: Exclude<Failure, "protocol">; delay?: number };
 export type RecordState = { key: string } & (
-	| { kind: "running" | "empty" | "rejected" }
+	| { kind: "running" | "empty" }
 	| {
 			kind: "ready";
 			id: string;
@@ -98,7 +98,7 @@ export function emptyDiagnostics() {
 	};
 }
 export function emptyFeedback() {
-	return { exact: 0, expanded: 0, different: 0, dismissed: 0 };
+	return { exact: 0, expanded: 0, different: 0, skipped: 0 };
 }
 export function totals(cycle = 0) {
 	return {
@@ -116,10 +116,15 @@ export function totals(cycle = 0) {
 }
 export type Totals = ReturnType<typeof totals>;
 export class Demand {
-	// 同一结果的采纳通知可能晚于另一窗口的拒绝。只在内存保留计数依据。
-	private rejectedStats = new WeakMap<
-		RecordState,
-		{ id: string; cycle: number; shown: boolean; accepted: boolean }
+	// 提交和采纳走不同通道。只暂存分类和去重信息，不能保留消息或建议正文。
+	private pending = new Map<
+		string,
+		{
+			id: string;
+			cycle: number;
+			shown: boolean;
+			outcome: "exact" | "expanded" | "different";
+		}
 	>();
 	records = new Map<string, RecordState>();
 	limits = new Map<string, number>();
@@ -210,33 +215,31 @@ export class Demand {
 				break;
 		}
 	}
-	action(session: string, id: string, kind: "shown" | "accepted" | "reject") {
-		const current = this.records.get(session);
-		if (!current) return false;
-		const rec =
-			current.kind === "ready" ? current : this.rejectedStats.get(current);
-		if (!rec || rec.id !== id) return false;
-		if (kind === "reject") {
-			if (current.kind !== "ready") return false;
-			if (rec.cycle === this.stats.cycle) this.stats.feedback.dismissed++;
-			const marker: RecordState = { key: current.key, kind: "rejected" };
-			this.rejectedStats.set(marker, {
-				id,
-				cycle: rec.cycle,
-				shown: rec.shown,
-				accepted: rec.accepted,
-			});
-			this.records.set(session, marker);
-			return true;
-		}
-		if (rec.cycle !== this.stats.cycle || rec[kind]) return false;
+	action(session: string, id: string, kind: "shown" | "accepted") {
+		const live = this.records.get(session);
+		const current = live?.kind === "ready" && live.id === id ? live : undefined;
+		const pending = this.pending.get(session);
+		const late =
+			pending?.id === id && pending.cycle === this.stats.cycle
+				? pending
+				: undefined;
+		const rec = late ?? current;
+		if (!rec || rec.cycle !== this.stats.cycle || current?.accepted)
+			return false;
 		if (!rec.shown) {
 			this.stats.shown++;
 			rec.shown = true;
-		}
+			if (current) current.shown = true;
+			if (late) this.stats.feedback.skipped++;
+		} else if (kind === "shown") return false;
 		if (kind === "accepted") {
 			this.stats.accepted++;
-			rec.accepted = true;
+			if (current) current.accepted = true;
+			if (late) {
+				this.stats.feedback.skipped--;
+				this.stats.feedback[late.outcome]++;
+				this.pending.delete(session);
+			}
 		}
 		return true;
 	}
@@ -249,12 +252,7 @@ export class Demand {
 		}[],
 	) {
 		const rec = this.records.get(session);
-		if (
-			rec?.kind !== "ready" ||
-			!rec.accepted ||
-			rec.compared ||
-			rec.cycle !== this.stats.cycle
-		)
+		if (rec?.kind !== "ready" || rec.compared || rec.cycle !== this.stats.cycle)
 			return false;
 		const message = messages.find((m) => m.source.kind === "user");
 		if (!message) return false;
@@ -269,10 +267,26 @@ export class Demand {
 				: text.includes(rec.text)
 					? "expanded"
 					: "different";
-		this.stats.feedback[outcome]++;
+		this.pending.delete(session);
+		if (rec.accepted) this.stats.feedback[outcome]++;
+		else {
+			if (rec.shown) this.stats.feedback.skipped++;
+			// 每个会话只保留最近一条，限制长期未采纳的历史占用。
+			this.pending.set(session, {
+				id: rec.id,
+				cycle: rec.cycle,
+				shown: rec.shown,
+				outcome,
+			});
+			if (this.pending.size > 64) {
+				const oldest = this.pending.keys().next();
+				if (!oldest.done) this.pending.delete(oldest.value);
+			}
+		}
 		return true;
 	}
 	clear() {
+		this.pending.clear();
 		for (const [session, rec] of this.records)
 			if (rec.kind === "ready" || rec.kind === "running")
 				this.records.delete(session);

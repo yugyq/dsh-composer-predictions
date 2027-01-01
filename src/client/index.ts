@@ -66,17 +66,16 @@ export function apply(ctx: Client & SettingsHost) {
 		.catch(() => undefined);
 	registerSettings(ctx, mounted);
 	// $mount 通过调用方 Context 的 effect 自动释放。
-	const refused = new Map<string, string>();
 	// biome-ignore lint/correctness/noComponentHookFactories: apply 是每次插件挂载的注册入口，不在 React 渲染过程中执行。
 	function Anchor(input: Input) {
 		return h(Editor, { ...input, key: input.sessionId });
 	}
-	// biome-ignore lint/correctness/noComponentHookFactories: 组件只在宿主挂载时创建一次，闭包隔离每个客户端的订阅和拒绝状态。
+	// biome-ignore lint/correctness/noComponentHookFactories: 组件只在宿主挂载时创建一次，闭包隔离每个客户端的订阅状态。
 	function Editor({ sessionId, useInput, inputActions }: Input) {
 		const anchor = useRef<HTMLSpanElement>(null);
 		const stream = useRef<Stream | null>(null);
 		const [frame, setFrame] = useState<Frame | null>(null);
-		// React 尚未提交下一帧时，快捷键也必须看见最新输入和拒绝状态。
+		// React 尚未提交下一帧时，快捷键也必须看见最新输入和建议状态。
 		const composing = useRef(false);
 		const pasting = useRef(false);
 		const latest = useRef<Frame | null>(null);
@@ -164,17 +163,7 @@ export function apply(ctx: Client & SettingsHost) {
 						item.accept();
 						const value = item.value;
 						latest.current = value;
-						if (value.id && value.id === refused.get(sessionId)) {
-							setFrame(null);
-							try {
-								stream.current?.send({ reject: value.id });
-							} catch {
-								/* 保留拒绝标记直到 Host 确认 */
-							}
-						} else {
-							if (value.id) refused.delete(sessionId);
-							setFrame(value);
-						}
+						setFrame(value);
 					}
 				} finally {
 					clear();
@@ -253,7 +242,6 @@ export function apply(ctx: Client & SettingsHost) {
 					ed.textContent ||
 					!stream.current ||
 					latest.current !== frame ||
-					refused.get(sessionId) === id ||
 					composing.current ||
 					pasting.current ||
 					!card.isConnected ||
@@ -267,7 +255,7 @@ export function apply(ctx: Client & SettingsHost) {
 					e.ctrlKey ||
 					e.metaKey ||
 					e.shiftKey ||
-					!["Tab", "ArrowRight", "Escape"].includes(e.key) ||
+					!["Tab", "ArrowRight"].includes(e.key) ||
 					ed.getAttribute("aria-expanded") === "true" ||
 					document.querySelector(
 						'[role="menu"]:not([hidden]),[role="listbox"]:not([hidden]),[aria-modal="true"]',
@@ -277,28 +265,18 @@ export function apply(ctx: Client & SettingsHost) {
 					)?.dataset.prediction !== id
 				)
 					return;
-				if (e.key === "Escape") {
-					refused.set(sessionId, id);
-					setFrame(null);
-					try {
-						stream.current.send({ reject: id });
-					} catch {
-						/* 重连后按身份再次通知 */
-					}
-				} else {
-					const span = inputActions.captureInsertion();
-					if (
-						span.draftRev !== rev ||
-						span.start ||
-						span.end ||
-						!inputActions.insertText(text, span)
-					)
-						return;
-					try {
-						stream.current?.send({ accepted: id });
-					} catch {
-						/* 已写入编辑器的内容不回滚 */
-					}
+				const span = inputActions.captureInsertion();
+				if (
+					span.draftRev !== rev ||
+					span.start ||
+					span.end ||
+					!inputActions.insertText(text, span)
+				)
+					return;
+				try {
+					stream.current?.send({ accepted: id });
+				} catch {
+					/* 已写入编辑器的内容不回滚 */
 				}
 				e.preventDefault();
 				e.stopPropagation();

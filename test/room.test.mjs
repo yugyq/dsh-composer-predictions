@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Room, subscribe } from "../src/core/room.ts";
 import { Round } from "../src/core/round.ts";
 
-test("T18 订阅隔离、拒绝身份检查及卸载释放", async () => {
+test("T18 订阅隔离、采纳及卸载释放", async () => {
 	const a = new Room(),
 		b = new Room();
 	const lifetime = new AbortController();
@@ -20,13 +20,11 @@ test("T18 订阅隔离、拒绝身份检查及卸载释放", async () => {
 	);
 	a.replace(r);
 	assert.equal((await stream.next()).value.id, "new");
-	await send.write({ reject: "new" });
-	await send.write({ reject: "old" });
-	assert.equal(a.round, r);
 	r.restore("ready");
 	await send.write({ eligible: true });
 	assert.equal(a.round, r);
-	await send.write({ reject: "new" });
+	await send.write({ accepted: "new" });
+	a.replace();
 	assert.equal((await stream.next()).value.id, "");
 	const waiting = stream.next();
 	a.dispose();
@@ -62,7 +60,7 @@ test("恢复时原生状态不可读，旧预测不再展示且不打断其他�
 	room.setEnabled(true);
 	assert.deepEqual(room.snapshot(), { id: "", text: null });
 });
-test("T18 双窗口拒绝同步，慢窗口只收到最新状态，旧拒绝不影响新轮次", async () => {
+test("T18 双窗口同步，慢窗口只收到最新状态，旧采纳不影响新轮次", async () => {
 	const room = new Room();
 	const windows = await Promise.all(
 		[1, 2].map(async () => {
@@ -85,10 +83,10 @@ test("T18 双窗口拒绝同步，慢窗口只收到最新状态，旧拒绝不�
 	};
 	publish("one");
 	assert.equal((await a.stream.next()).value.text, "one");
-	await a.writer.write({ reject: "one" });
+	room.replace();
 	assert.equal((await b.stream.next()).value.text, null);
 	publish("two");
-	await b.writer.write({ reject: "one" });
+	await b.writer.write({ accepted: "one" });
 	await b.writer.write({ eligible: false });
 	for (const w of windows)
 		assert.equal((await w.stream.next()).value.text, "two");
@@ -194,4 +192,33 @@ test("T17 已完成预测关闭再开可恢复，轮次失效后不可恢复", (
 	room.setEnabled(true);
 	assert.equal(room.snapshot().text, null);
 	room.dispose();
+});
+
+test("最后一个订阅离开后任务取消，再通知宿主回收空房间", async () => {
+	const r = new Room();
+	const life = new AbortController();
+	const { readable, writable } = new TransformStream();
+	const down = subscribe(r, readable, life.signal);
+	await down.next();
+	const writer = writable.getWriter();
+	await writer.write({ eligible: true });
+	const pending = Promise.withResolvers();
+	const task = new Round(
+		"busy",
+		() => true,
+		() => pending.promise,
+		r.publish,
+	);
+	r.replace(task);
+	const seen = [];
+	r.onEmpty = () => seen.push(!!r.round?.running);
+	life.abort();
+	assert.deepEqual(seen, [true]);
+	r.replace();
+	pending.resolve("stale");
+	await pending.promise;
+	assert.deepEqual(seen, [true, false]);
+	assert.equal(r.snapshot().text, null);
+	await writer.close();
+	await down.return();
 });

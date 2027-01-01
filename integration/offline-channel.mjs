@@ -159,8 +159,6 @@ try {
 	}
 	assert.ok(latest.id);
 	assert.equal(latest.text, null);
-	// 尚未生成正文的任务不能被另一端用任务编号拒绝。
-	handle.send({ reject: latest.id });
 	await tick();
 	await tick();
 	const probe = watch("a");
@@ -168,11 +166,7 @@ try {
 	probe.dispose();
 	assert.ok((await service.manage("clear")).ok);
 	assert.equal((await reader.next()).value.id, "");
-	assert.deepEqual(seen, [
-		{ eligible: false },
-		{ eligible: true },
-		{ reject: latest.id },
-	]);
+	assert.deepEqual(seen, [{ eligible: false }, { eligible: true }]);
 	handle.dispose();
 	peer.principal = { kind: "guest" };
 	const restricted = watch("a");

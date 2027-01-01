@@ -89,8 +89,8 @@ export function apply(ctx: Context, config: Options = {}) {
 		)
 			return;
 		if (rooms.get(id) === r) {
-			r.invalidate();
 			rooms.delete(id);
+			r.invalidate();
 		}
 	}
 	function room(id: string) {
