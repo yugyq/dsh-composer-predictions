@@ -90,7 +90,12 @@ export function apply(ctx: Client & SettingsHost) {
 		);
 		const rev = useInput((s) => s.draftRev);
 		const eligible = useRef(false);
-		const ready = visible && empty && !busy;
+		const submitting = useInput(
+			(s) => s.phase === "sending" || s.queue.length > 0,
+		);
+		const blocked = useRef(false);
+		const restart = useRef<(() => void) | undefined>(undefined);
+		const ready = visible && empty && !busy && !submitting;
 		useLayoutEffect(() => {
 			const card = anchor.current?.closest<HTMLElement>("[data-composer-card]");
 			if (!card || card.dataset.composerSession !== String(sessionId)) return;
@@ -153,7 +158,9 @@ export function apply(ctx: Client & SettingsHost) {
 						return Object.assign(error, { code: "gateway/carrier-lost" });
 					},
 				});
+				restart.current = () => connection.restart();
 				dispose = () => {
+					restart.current = undefined;
 					void connection.dispose().catch(() => {});
 				};
 				try {
@@ -161,6 +168,7 @@ export function apply(ctx: Client & SettingsHost) {
 						if (!active) break;
 						if (item.signal.aborted) continue;
 						item.accept();
+						if (blocked.current) continue;
 						const value = item.value;
 						latest.current = value;
 						setFrame(value);
@@ -188,14 +196,25 @@ export function apply(ctx: Client & SettingsHost) {
 		}, [sessionId]);
 		useLayoutEffect(() => {
 			eligible.current = ready;
+			const resume = blocked.current && !submitting;
+			blocked.current = submitting;
+			if (submitting) {
+				latest.current = null;
+				setFrame(null);
+			}
+			// 提交结束时隔离旧下行帧。失败或撤回后也只接受 Host 重新确认的快照。
+			if (resume && restart.current) {
+				restart.current();
+				return;
+			}
 			try {
 				stream.current?.send({ eligible: ready });
 			} catch {
 				setFrame(null);
 			}
-		}, [ready]);
+		}, [ready, submitting]);
 		useLayoutEffect(() => {
-			if (!ready || !frame?.text) return;
+			if (!ready || !frame?.text || latest.current !== frame) return;
 			const { id, text } = frame;
 			const card = anchor.current?.closest<HTMLElement>("[data-composer-card]");
 			if (!card || card.dataset.composerSession !== String(sessionId)) return;

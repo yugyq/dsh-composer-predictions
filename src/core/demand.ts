@@ -11,6 +11,18 @@ export type Outcome =
 	| { kind: "empty" | "skip" }
 	| { kind: "protocol"; issue: ProtocolIssue; reduced?: boolean }
 	| { kind: Exclude<Failure, "protocol">; delay?: number };
+type Message = {
+	source: { kind: string };
+	content: readonly { type: string; text?: string }[];
+};
+type QueueChange = {
+	target: "next-turn" | "next-step";
+	start: number;
+	removedCount?: number;
+	outcome?: "canceled";
+	inserted: readonly Message[];
+};
+type Comparison = "exact" | "expanded" | "different";
 export type RecordState = { key: string } & (
 	| { kind: "running" | "empty" }
 	| {
@@ -20,6 +32,9 @@ export type RecordState = { key: string } & (
 			shown: boolean;
 			accepted: boolean;
 			compared?: boolean | undefined;
+			queued?:
+				| { target: QueueChange["target"]; index: number; outcome: Comparison }
+				| undefined;
 			cycle: number;
 	  }
 	| { kind: "protocol" | "capacity" | "config"; route: string }
@@ -123,7 +138,7 @@ export class Demand {
 			id: string;
 			cycle: number;
 			shown: boolean;
-			outcome: "exact" | "expanded" | "different";
+			outcome: Comparison;
 		}
 	>();
 	records = new Map<string, RecordState>();
@@ -223,6 +238,7 @@ export class Demand {
 			pending?.id === id && pending.cycle === this.stats.cycle
 				? pending
 				: undefined;
+		const outcome = late?.outcome ?? current?.queued?.outcome;
 		const rec = late ?? current;
 		if (!rec || rec.cycle !== this.stats.cycle || current?.accepted)
 			return false;
@@ -230,31 +246,57 @@ export class Demand {
 			this.stats.shown++;
 			rec.shown = true;
 			if (current) current.shown = true;
-			if (late) this.stats.feedback.skipped++;
+			if (outcome) this.stats.feedback.skipped++;
 		} else if (kind === "shown") return false;
 		if (kind === "accepted") {
 			this.stats.accepted++;
 			if (current) current.accepted = true;
-			if (late) {
+			if (outcome) {
 				this.stats.feedback.skipped--;
-				this.stats.feedback[late.outcome]++;
+				this.stats.feedback[outcome]++;
 				this.pending.delete(session);
 			}
 		}
 		return true;
 	}
+	// 宿主按位置报告队列变动。仅撤销被取消的那条比较，正常出队保留原统计。
+	observeQueue(session: string, change: QueueChange, active: boolean) {
+		const rec = this.records.get(session);
+		if (rec?.kind !== "ready" || rec.cycle !== this.stats.cycle) return false;
+		const q = rec.queued;
+		const { target, start, removedCount = 0, inserted } = change;
+		let changed = false;
+		if (q && q.target === target && start <= q.index) {
+			if (q.index >= start + removedCount) {
+				q.index += inserted.length - removedCount;
+				return inserted.length !== removedCount;
+			}
+			delete rec.queued;
+			if (change.outcome !== "canceled") return true;
+			this.pending.delete(session);
+			const feedback = this.stats.feedback;
+			if (rec.accepted || rec.shown) {
+				const bucket = rec.accepted ? q.outcome : "skipped";
+				feedback[bucket] = Math.max(0, feedback[bucket] - 1);
+			}
+			delete rec.compared;
+			changed = true;
+		}
+		return (
+			(active && this.observeSubmission(session, inserted, change)) || changed
+		);
+	}
 	// 只比较宿主已接收的下一条人工消息。不保存正文，也不把未观察到提交算作放弃。
 	observeSubmission(
 		session: string,
-		messages: readonly {
-			source: { kind: string };
-			content: readonly { type: string; text?: string }[];
-		}[],
+		messages: readonly Message[],
+		queue?: QueueChange,
 	) {
 		const rec = this.records.get(session);
 		if (rec?.kind !== "ready" || rec.compared || rec.cycle !== this.stats.cycle)
 			return false;
-		const message = messages.find((m) => m.source.kind === "user");
+		const index = messages.findIndex((m) => m.source.kind === "user");
+		const message = messages[index];
 		if (!message) return false;
 		rec.compared = true;
 		const text = message.content
@@ -267,6 +309,12 @@ export class Demand {
 				: text.includes(rec.text)
 					? "expanded"
 					: "different";
+		if (queue)
+			rec.queued = {
+				target: queue.target,
+				index: queue.start + index,
+				outcome,
+			};
 		this.pending.delete(session);
 		if (rec.accepted) this.stats.feedback[outcome]++;
 		else {

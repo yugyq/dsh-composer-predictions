@@ -32,6 +32,29 @@ test("T18 订阅隔离、采纳及卸载释放", async () => {
 	assert.equal(a.viewers.size, 0);
 	await send.close();
 });
+test("下行积压或重订阅时重新检查建议，过期正文不下发", async () => {
+	const room = new Room();
+	let valid = true;
+	const round = new Round(
+		"old",
+		() => valid,
+		async () => assert.fail(),
+		room.publish,
+	);
+	round.restore("旧建议");
+	const life = new AbortController();
+	const { readable, writable } = new TransformStream();
+	const stream = subscribe(room, readable, life.signal);
+	await stream.next();
+	room.replace(round);
+	assert.equal(room.snapshot().text, "旧建议");
+	valid = false;
+	assert.deepEqual((await stream.next()).value, { id: "", text: null });
+	assert.equal(room.snapshot().text, null);
+	life.abort();
+	await writable.close();
+	await stream.return();
+});
 test("T18 取消唤醒等待中的订阅", async () => {
 	const room = new Room(),
 		life = new AbortController();

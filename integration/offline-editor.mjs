@@ -106,6 +106,7 @@ const input = {
 	draftRev: 0,
 	attachmentIds: [],
 	occurrences: [],
+	queue: [],
 };
 let rev = 0;
 async function render(id = "a") {
@@ -201,15 +202,37 @@ try {
 	rev++;
 	assert.equal(press("ArrowRight"), false);
 	rev--;
-	for (const key of ["draft", "attachmentIds", "occurrences", "phase"]) {
+	for (const key of ["draft", "attachmentIds", "occurrences"]) {
 		const old = input[key];
-		input[key] =
-			key === "phase" ? "sending" : key === "draft" ? "typed" : ["file"];
+		input[key] = key === "draft" ? "typed" : ["file"];
 		await render();
 		visible("");
 		assert.equal(press("Tab"), false);
 		input[key] = old;
 		await render();
+		visible(suggestion);
+	}
+	// 发送中、排队中和刚出队都不能展示或采纳迟到的上一轮快照。
+	for (const sending of [true, false]) {
+		const old = channel;
+		if (sending) {
+			input.phase = "sending";
+			await render();
+			visible("");
+			assert.equal(press("Tab"), false);
+		}
+		input.phase = "plain";
+		input.queue = ["queued"];
+		await render();
+		await frame("late", "迟到的建议");
+		visible("");
+		assert.equal(press("ArrowRight"), false);
+		input.queue = [];
+		await render();
+		assert.ok(old.signal.aborted);
+		visible("");
+		assert.equal(press("Tab"), false);
+		await frame("id1", suggestion);
 		visible(suggestion);
 	}
 	assert.equal(insertions.length, 0);

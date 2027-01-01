@@ -310,6 +310,7 @@ const state = {
 	draftRev: 0,
 	attachmentIds: [],
 	occurrences: [],
+	queue: [],
 };
 const props = {
 	sessionId: session.id,
