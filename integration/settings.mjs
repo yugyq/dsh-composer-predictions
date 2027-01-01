@@ -64,7 +64,7 @@ ctx.provide("connection", {
 					ok: true,
 					value: {
 						tasks: 2,
-feedback: { exact: 1, expanded: 0, different: 0, skipped: 0 },
+						feedback: { exact: 1, expanded: 0, different: 0, skipped: 0 },
 						timing: { early: 1, late: 1, under2: 2, under5: 0, slow: 0 },
 						latest: {
 							model: "example-model",
