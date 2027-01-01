@@ -2,7 +2,26 @@ import type { StreamChunk } from "@deepseek-ai/dsh-llm";
 
 export const maxOutputTokens = 4096;
 export type ProtocolIssue = "truncated" | "json" | "body" | "tool" | "ending";
-// undefined 表示协议错误，null 表示模型明确不给建议。
+// 输入已经通过 JSON.parse。逐个跳过字符串，避免漏掉转义键或误判嵌套字段。
+function duplicateSuggestion(body: string) {
+	let depth = 0;
+	let seen = false;
+	for (const [token] of body.matchAll(/"(?:[^"\\]|\\.)*"\s*:?|[{}[\]]/g)) {
+		if (token === "{" || token === "[") depth++;
+		else if (token === "}" || token === "]") depth--;
+		else if (
+			depth === 1 &&
+			token.endsWith(":") &&
+			JSON.parse(token.slice(0, -1)) === "suggestion"
+		) {
+			if (seen) return true;
+			seen = true;
+		}
+	}
+	return false;
+}
+
+// undefined 表示协议错误，null 表示无建议。
 export function parseSuggestion(
 	raw: string,
 	fail?: (issue: ProtocolIssue) => void,
@@ -23,25 +42,29 @@ export function parseSuggestion(
 	if (
 		!obj ||
 		typeof obj !== "object" ||
-		Object.keys(obj).length !== 1 ||
+		Array.isArray(obj) ||
 		!Object.hasOwn(obj, "suggestion") ||
 		!("suggestion" in obj)
 	)
 		return reject("json");
-	// JSON.parse 会覆盖同名键。单字段协议中，字符串外不允许出现逗号。
-	if (body.replace(/"(?:[^"\\]|\\.)*"/g, "").includes(","))
-		return reject("json");
+	if (duplicateSuggestion(body)) return reject("json");
 	const value = obj.suggestion;
 	if (value === null) return null;
 	if (typeof value !== "string") return reject("json");
-	if (!value.trim() || [...value].length > 240) return reject("body");
+
 	if (
 		// Cc 覆盖 C0、DEL 和 C1。协议单独允许水平制表符。
-		/(?!\t)[\p{Cc}\u2028-\u202e\u2066-\u2069\p{Cs}]/u.test(value) ||
+		/(?!\t)[\p{Cc}\u2028-\u202e\u2066-\u2069\p{Cs}]/u.test(value)
+	)
+		return reject("body");
+	const text = value.trim();
+	if (!text) return null;
+	if (
+		[...text].length > 240 ||
 		/^[\s\p{Default_Ignorable_Code_Point}]+$/u.test(value)
 	)
 		return reject("body");
-	return value;
+	return text;
 }
 
 export class ResponseReader {
