@@ -2,6 +2,16 @@
 
 [下载发布包 · Releases](https://github.com/yugyq/dsh-composer-quill-next/releases) · [候选验收 · Milestone](https://github.com/yugyq/dsh-composer-quill-next/milestone/1)
 
+## v1.1.0 · 候选验收中 / Unreleased
+
+- 可选「仅新回复后预测」，默认关闭。开启后浏览历史只恢复已有建议。降回 1.0.0 前请关闭自动预测，旧版会忽略该选项。
+- 设置页新增最近任务、输入前到达率、耗时分布和采纳后的提交对比。新增指标独立保存在本地。
+- 修正发送后旧建议重现、快速采纳和撤回排队消息的统计。Esc 交还 DSH。预测解析允许额外 JSON 字段。
+
+- **Predict only after new replies** is opt-in. Browsing history then only restores cached suggestions. Turn predictions off before downgrading to 1.0.0, which ignores this option.
+- Settings show the latest task, arrival before typing, latency and submission comparisons. Additional counters are stored separately on the same device.
+- Fixed stale suggestions after sending and counts for quick acceptance and cancelled queue entries. Esc is left to DSH. The parser accepts extra JSON fields.
+
 ## v1.0.0
 
 - 首个正式版。仅在空输入框建议下一条消息，仍在开发。需要补写、改写、多候选或仅手动请求时，建议继续使用旧版。
