@@ -231,6 +231,14 @@ assert.deepEqual(
 	["2", "2", "2", "1"],
 );
 assert.ok(body().includes("400 ms"));
+const replyOnly = () => document.querySelectorAll("input")[1];
+assert.equal(replyOnly().getAttribute("aria-label"), copy.zh.replyOnly);
+assert.equal(replyOnly().checked, false);
+await act(async () => replyOnly().click());
+assert.deepEqual(writes.pop(), {
+	revision: 7,
+	ops: [{ op: "set", path: ["replyOnly"], value: true }],
+});
 assert.ok(body().includes(copy.zh.timeout));
 assert.ok(body().includes("local / example-model"));
 assert.ok(body().includes("50.0% (1/2)"));

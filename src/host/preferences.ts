@@ -4,10 +4,12 @@ import { legacyName } from "../shared/preferences.ts";
 
 export const Config = z.object({
 	enabled: z.boolean().default(true).volatile(),
+	replyOnly: z.boolean().default(false).volatile(),
 });
 type Live<T> = Volatile<T> | T;
 export interface Options {
 	enabled?: Live<boolean>;
+	replyOnly?: Live<boolean>;
 }
 function read<T>(v: Live<T>): T {
 	return v && typeof v === "object" && "get" in v && typeof v.get === "function"
@@ -15,7 +17,10 @@ function read<T>(v: Live<T>): T {
 		: (v as T);
 }
 export function preferences(options: Options) {
-	return { enabled: read(options.enabled) ?? true };
+	return {
+		enabled: read(options.enabled) ?? true,
+		replyOnly: read(options.replyOnly) ?? false,
+	};
 }
 export type LegacyState = "clear" | "conflict" | "unknown";
 type Entry = {
