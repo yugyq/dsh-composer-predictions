@@ -373,6 +373,7 @@ test("T19 内容和参数不兼容不会触发临时冷却后的重试", () => {
 test("旧统计不回填诊断，持久化仅累计新任务和已知输出", async () => {
 	const old = { ...totals(), tasks: 13, failed: 4, protocol: 4, output: 6766 };
 	delete old.diagnostics;
+	delete old.feedback;
 	let data = { format: 2, records: [], stats: old };
 	const unit = {
 		loadAll: async () => ({ global: data }),
@@ -385,6 +386,7 @@ test("旧统计不回填诊断，持久化仅累计新任务和已知输出", as
 	await state.loaded;
 	assert.equal(state.stats.protocol, 4);
 	assert.deepEqual(state.stats.diagnostics, totals().diagnostics);
+	assert.deepEqual(state.stats.feedback, totals().feedback);
 	const { startUsage } = await import("../src/core/usage.ts");
 	function finish(out, n) {
 		const m = startUsage(state.stats, route);
@@ -427,4 +429,54 @@ test("旧统计不回填诊断，持久化仅累计新任务和已知输出", as
 		ending: 1,
 	});
 	await next.close();
+});
+
+test("采纳后只对比同会话首条人工提交，重复入队与恢复不重计", async () => {
+	const disk = storage();
+	const d = await disk.open();
+	const input = (text, kind = "user") => ({
+		source: { kind },
+		content: [{ type: "text", text }],
+	});
+	for (const [id, text] of [
+		["1", "  相同内容  "],
+		["2", "先看相同内容，再查别的"],
+		["3", "换个话题"],
+	]) {
+		done(d, suggestion, id);
+		d.action("A", id, "shown");
+		assert.equal(d.observeSubmission("A", [input(text)]), false);
+		d.action("A", id, "accepted");
+		assert.equal(d.observeSubmission("B", [input(text)]), false);
+		assert.equal(d.observeSubmission("A", [input(text, "retry")]), false);
+		assert.ok(d.observeSubmission("A", [input(text), input("重复")]));
+		assert.equal(d.observeSubmission("A", [input(text)]), false);
+	}
+	await d.save();
+	await d.close();
+	const b = await disk.open();
+	assert.equal(b.observeSubmission("A", [input("重复")]), false);
+	assert.deepEqual(b.stats.feedback, {
+		exact: 1,
+		expanded: 1,
+		different: 1,
+		dismissed: 0,
+	});
+	assert.ok(!JSON.stringify([...b.records]).includes("换个话题"));
+});
+test("Esc 同一建议只计一次，重置后旧建议不回填", () => {
+	const d = new Demand();
+	done(d, suggestion);
+	d.action("A", "r", "reject");
+	d.action("A", "r", "reject");
+	assert.equal(d.stats.feedback.dismissed, 1);
+	done(d, suggestion, "new");
+	d.action("A", "new", "accepted");
+	d.stats = totals(1);
+	assert.equal(
+		d.observeSubmission("A", [{ source: { kind: "user" }, content: [] }]),
+		false,
+	);
+	d.action("A", "new", "reject");
+	assert.deepEqual(d.stats.feedback, totals().feedback);
 });

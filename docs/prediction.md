@@ -56,6 +56,12 @@ For this sample, multiply 45,312 by the cache read price, 926 by the uncached in
 
 Timing ran from forwarding each request until its stream ended. The test used short synthetic chats, filtered out local reminders and tool and plugin metadata, and omitted reasoning content. The alpha.2 build used the same runtime files as 1.0.0. **The 98% measures the share of input tokens read from cache. It does not imply a 98% cost saving.** This sample cannot establish everyday latency, prediction accuracy or long-context performance.
 
+## Submissions after acceptance
+
+Expand **Submissions after acceptance** in Usage. Acceptance means the suggestion was inserted. Quill compares it locally with the next user message queued in the same chat, once per suggestion. It compares text only, ignoring attachments and surrounding whitespace. Full text retained is the share of compared messages that keep the suggestion unchanged or include it in full with added text. Different text may indicate a topic change. Explicit Esc dismissals are counted separately.
+
+A submission can count even if later cancelled. Clearing the cache, disabling predictions, switching windows or receiving a submission before the acceptance event can prevent a comparison. Missing comparisons are excluded. No historical data is backfilled. The new metrics store only counts and a deduplication flag. They do not retain user messages or read unsent drafts.
+
 ## Privacy and data flow
 
 - **Sent to the provider.** DSH may send system prompts, project rules, environment details, messages, summaries, reasoning, tool definitions and results, submitted attachments and the prediction instruction. DSH may upload attachments again. Retries and failover can route context to another provider. Even cache hits require a request.

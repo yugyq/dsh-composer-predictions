@@ -1,6 +1,6 @@
 import type { Context } from "@deepseek-ai/cordis";
 import { z } from "zod";
-import { Demand, emptyDiagnostics } from "../core/demand.ts";
+import { Demand, emptyDiagnostics, emptyFeedback } from "../core/demand.ts";
 import { parseSuggestion } from "../core/protocol.ts";
 import { statistics } from "../shared/contract.ts";
 
@@ -44,6 +44,7 @@ const record = z.union([
 		cycle: n,
 		shown: z.boolean(),
 		accepted: z.boolean(),
+		compared: z.boolean().optional(),
 	}),
 ]);
 const entry = z.tuple([key, record]);
@@ -94,6 +95,7 @@ export class LocalState extends Demand {
 			}
 			this.stats = {
 				...result.stats,
+				feedback: result.stats.feedback ?? emptyFeedback(),
 				diagnostics: result.stats.diagnostics ?? emptyDiagnostics(),
 			};
 		}
