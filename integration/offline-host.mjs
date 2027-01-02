@@ -55,7 +55,7 @@ c.provide("storage", {
 		get: () => ({
 			kv: {
 				open: async ({ name }) =>
-					name === "composer_quill_next_metrics"
+					name !== "composer_quill_next"
 						? {
 								loadAll: async () => ({}),
 								setGlobal: async () => {},
@@ -128,6 +128,15 @@ try {
 	attached = true;
 	await c.serial("agent/created", { agent: a });
 	await settle();
+	mock.timers.tick(600);
+	await settle();
+	absent();
+	assert.equal(reads, 0);
+	assert.equal((await owner.manage("inspect")).setupRequired, true);
+	config.setupV1 = true;
+	c.emit("loader/volatile-update", []);
+	assert.equal((await owner.manage("inspect")).setupRequired, false);
+	await settle();
 	present();
 	mock.timers.tick(499);
 	await settle();
@@ -143,6 +152,9 @@ try {
 	assert.equal(reads, 1);
 	const inspected = await owner.manage("inspect");
 	assert.equal(inspected.latest.result, "skip");
+	assert.equal(inspected.triggers.other.started, 1);
+	assert.equal(inspected.triggers.other.calls, 0);
+	assert.equal(inspected.triggers.reply.started, 0);
 	assert.equal(inspected.latest.model, "unused");
 	assert.equal(persisted.stats.latest, undefined);
 	assert.equal((await owner.manage("reset")).latest, undefined);
@@ -223,9 +235,14 @@ try {
 	mock.timers.tick(1000);
 	await settle();
 	assert.equal(reads, prior);
+	const replies = (await owner.manage("inspect")).triggers.reply.started;
 	next("completed");
 	await settle();
 	assert.equal(reads, prior + 1);
+	assert.equal(
+		(await owner.manage("inspect")).triggers.reply.started,
+		replies + 1,
+	);
 	await eligibility(false);
 	await eligibility(true);
 	mock.timers.tick(1000);

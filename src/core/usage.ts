@@ -166,8 +166,13 @@ export function record(
 			else c.charges.push({ ...price });
 		}
 	}
+	return price;
 }
-export function startUsage(stats: Ledger, r: Route) {
+export function startUsage(
+	stats: Ledger,
+	r: Route,
+	bucket?: { measured: number; priced: number; cnyNano: number },
+) {
 	stats.tasks++;
 	group(stats, r).tasks++;
 	let snapshot: Usage | undefined,
@@ -180,7 +185,14 @@ export function startUsage(stats: Ledger, r: Route) {
 			if (settled) return;
 			settled = true;
 			if (current === stats && snapshot) {
-				record(stats, r, snapshot, at, official);
+				const price = record(stats, r, snapshot, at, official);
+				if (bucket && at) {
+					bucket.measured++;
+					if (price?.currency === "CNY") {
+						bucket.priced++;
+						bucket.cnyNano += price.nano;
+					}
+				}
 				return snapshot.outputTokens;
 			}
 		},

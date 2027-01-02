@@ -4,7 +4,7 @@
 
 Quill Next suggests one follow-up in the empty DeepSeek Harness composer. Tab fills your draft. You decide when to send.
 
-**Predictions are enabled by default and may incur charges, even when opening history.** Disable legacy Quill before switching. Next pauses if legacy status is unclear. Next is still evolving and lacks partial draft completion, rewriting and manual requests. Disable predictions before a quiz to avoid seeing answers.
+**In the published 1.1.0 release, predictions are enabled by default and may incur charges, even when opening history.** Disable legacy Quill before switching. Next pauses if legacy status is unclear. Next is still evolving and lacks partial draft completion, rewriting and manual requests. Disable predictions before a quiz to avoid seeing answers.
 
 ## Installation
 
@@ -19,9 +19,13 @@ To switch back, turn predictions off, let pending tasks finish, disable Next, sa
 
 **Prediction quality depends heavily on the model.** Next pairs a relatively open-ended instruction with potentially long conversation history. The model has to track which constraints still apply. Provider cache hits can reduce input cost, but a prediction is still a separate request. [How it works, costs and privacy](https://github.com/yugyq/dsh-composer-quill-next/blob/rewrite/docs/prediction.md)
 
+**First run in the development build (unreleased).** Predictions pause until an owner with write access completes setup in a focused window. The guide suggests new replies only. You can include history or disable predictions. Esc or × on first run disables predictions and clears all sharing choices. Existing installations with prior usage keep their settings. An upgrade without detectable usage may also see the guide.
+
+Reopen **Getting started and sharing preferences** in plugin settings. Activity, results, timing, compatibility and usage ranges are all unchecked initially. Choices stay local and do not affect local statistics. No reports are sent. Any future upload requires fresh consent. Closing a reopened guide discards edits. Recheck settings after a failed save. Turn predictions off before reverting to 1.1.0, which does not recognize the setup flag.
+
 **Fresh installation.** Quill Next starts with its own settings and statistics. It does not import other plugins’ data. Leaving a conversation may allow an already sent request to finish, incur charges and cache a suggestion.
 
-Predictions are on by default. In the default mode, opening an old conversation, restoring a window, restarting, re-enabling predictions, or stopping a task can send existing context to the model and incur charges without a new message. Normal completion can trigger immediately. Other eligible states require 500 ms of continuous availability. Visiting several conversations can trigger separate calls. DSH may retry or fail over, and cancelled requests can still incur charges.
+When predictions on history are allowed, opening an old conversation, restoring a window, restarting, re-enabling predictions, or stopping a task can send existing context to the model and incur charges without a new message. Normal completion can trigger immediately. Other eligible states require 500 ms of continuous availability. Visiting several conversations can trigger separate calls. DSH may retry or fail over, and cancelled requests can still incur charges.
 
 **Predict only after new replies** is optional in 1.1.0 and off by default. Leave automatic prediction on and enable this option in Settings. A new prediction requires a normal turn completion with a model reply in that turn and an eligible empty composer in at least one visible window. Browsing history, restarting, re-enabling or stopping generation only restores valid cached suggestions. Clearing a draft or returning later won't trigger a missed prediction. Requests already sent may still incur charges.
 
@@ -46,6 +50,8 @@ The plugin stores the latest valid result and deduplication state per conversati
 On the tested Windows DSH 0.4.1-alpha.1 environment, stopping generation triggers a fresh eligibility check. If no verifiable assistant reply exists (for example, stopping before the first token), no prediction may appear. Other versions and platforms have not been verified.
 
 In controlled acceptance on Windows DSH 0.4.1-alpha.1, two consecutive automatic main requests for the same goal produced no additional Next prediction request, and no prediction was shown while the second round waited. Clearing the goal produced no third automatic main request; the next human message triggered a new eligibility check and restored prediction in that test. UI sampling did not cover the entire interval between rounds, so a very brief transient display cannot be ruled out; eligibility also depends on Host state, so behavior may differ across active states and a human message is not guaranteed to produce a prediction.
+
+The development build tracks new replies and other triggers separately from upgrade onward. Model calls may differ from billed requests. Disconnection means the last client unsubscribed from a chat, including navigation or connection loss. Restoring cached suggestions adds no calls. Statistics stay local. No sharing service is enabled.
 
 Usage and cost details split known output tokens into successful tasks (including null), failures and unclassified usage (including historical data and cancellations). Protocol failures count once by first detected cause. Only explicit output-limit events count as truncation, with a subset for caps lowered by DSH. Past failures remain unclassified. Diagnostics store aggregate counts only.
 

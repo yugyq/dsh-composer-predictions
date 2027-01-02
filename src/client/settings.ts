@@ -1,24 +1,27 @@
+import type { ConfigForm } from "@deepseek-ai/dsh-client-ui-settings/client";
 import {
 	type ChangeEvent,
 	type ComponentType,
 	createElement as h,
+	useCallback,
 	useEffect,
 	useRef,
-	useSyncExternalStore,
-	useCallback,
 	useState,
+	useSyncExternalStore,
 } from "react";
 import type { Availability, Command, Overview } from "../shared/contract.ts";
 import {
-	type Operation,
-	type Preferences,
 	bundleKey,
 	configId,
+	type Operation,
+	type Preferences,
+	sharingKeys,
 } from "../shared/preferences.ts";
-import type { ConfigForm } from "@deepseek-ai/dsh-client-ui-settings/client";
+import { guideController, guideEn, guideZh } from "./guide.ts";
 import { settingsStyle } from "./settings-style.ts";
 
 const zh = {
+	...guideZh,
 	clear: "清除预测缓存",
 	reset: "重置使用统计",
 	confirm: "确认",
@@ -35,6 +38,17 @@ const zh = {
 	shown: "已展示",
 	accepted: "已采纳",
 	timing: "预测时效与最近任务",
+	sources: "预测来源与消耗",
+	reply: "新回复后",
+	other: "其他触发",
+	calls: "进入模型调用",
+	measured: "有用量",
+	priced: "有估价",
+	typed: "调用中开始输入",
+	left: "调用中全部断开",
+	timedOut: "调用超时",
+	sourceNote:
+		"仅含升级后新任务。其他触发包括打开历史或恢复窗口。调用次数不等于账单笔数。输入、全部客户端断开、取消和超时按任务分别计数，可重叠。费用只合计已知估价。",
 	recentTask: "最近结束的任务（所有会话）",
 	noTask: "本次启动或重置后暂无已结束的任务。",
 	early: "输入前已到达",
@@ -67,7 +81,7 @@ const zh = {
 	or: "或",
 	accept: "采纳",
 	scope: "查看数据范围与隐私说明",
-	cost: "默认开启，可能额外收费。切换模型后，在下一次主请求前仍可能使用原供应商。",
+	cost: "预测可能额外收费。切换模型后，在下一次主请求前仍可能使用原供应商。",
 	hit: "缓存命中率",
 	amount: "已知估算费用",
 	covered: "计价覆盖率",
@@ -105,12 +119,13 @@ const zh = {
 	statusUnavailable:
 		"暂时无法读取预测状态，无法确认是否已暂停。请重新打开设置核对。",
 	privacy:
-		"自动预测默认开启。未启用「仅新回复后预测」时，打开历史会话、重新启用、停止或失败后，即使没有发新消息也可能触发预测。DSH 会将模型可见的上下文和预测指令发送给上次实际使用的模型，可能产生额外费用。上下文可包含系统与项目规则、运行环境、历史消息、推理、摘要、工具记录及附件。默认模式下，主请求结束后 24 小时内重启也可能触发，切走会话不会取消已发送的有效请求。缓存命中无保证。DSH 可能读取、转换和上传附件，通过请求扩展附带日志及标识，也可能内部重试或故障切换。关闭上方开关可停止预测，已发出的请求仍可能计费。",
+		"未启用「仅新回复后预测」时，打开历史会话、重新启用、停止或失败后，即使没有发新消息也可能触发预测。DSH 会将模型可见的上下文和预测指令发送给上次实际使用的模型，可能产生额外费用。上下文可包含系统与项目规则、运行环境、历史消息、推理、摘要、工具记录及附件。允许历史预测时，主请求结束后 24 小时内重启也可能触发，切走会话不会取消已发送的有效请求。缓存命中无保证。DSH 可能读取、转换和上传附件，通过请求扩展附带日志及标识，也可能内部重试或故障切换。关闭上方开关可停止预测，已发出的请求仍可能计费。",
 };
 const en: Record<keyof typeof zh, string> = {
 	replyOnly: "Predict only after new replies",
 	replyHint:
 		"Requires a completed reply and an available composer. Opening history only restores cached suggestions.",
+	...guideEn,
 	clear: "Clear prediction cache",
 	reset: "Reset usage",
 	confirm: "Confirm",
@@ -130,6 +145,17 @@ const en: Record<keyof typeof zh, string> = {
 	shown: "Shown",
 	accepted: "Accepted",
 	timing: "Prediction timing and latest task",
+	sources: "Triggers and costs",
+	reply: "After new replies",
+	other: "Other triggers",
+	calls: "Model calls",
+	measured: "With usage",
+	priced: "With estimate",
+	typed: "Typing during call",
+	left: "All clients disconnected",
+	timedOut: "Call timed out",
+	sourceNote:
+		"New tasks since upgrade only. Other triggers include browsing history and reopening windows. Calls may differ from billed requests. Typing, disconnection, cancellation and timeout counts can overlap. Costs include known estimates only.",
 	recentTask: "Last completed task across chats",
 	noTask: "No tasks have finished since startup or reset.",
 	early: "Arrived before typing",
@@ -160,7 +186,7 @@ const en: Record<keyof typeof zh, string> = {
 	or: "or",
 	accept: "Accept",
 	scope: "Data sharing and privacy",
-	cost: "On by default. Extra charges may apply. Until the next main request, predictions may still use the previous provider.",
+	cost: "Predictions may cost extra. Until the next main request, predictions may still use the previous provider.",
 	hit: "Cache hit rate",
 	amount: "Known estimate",
 	covered: "Pricing coverage",
@@ -198,7 +224,7 @@ const en: Record<keyof typeof zh, string> = {
 	statusUnavailable:
 		"Unable to read prediction status right now, so it is unclear whether predictions are paused. Reopen Settings to check again.",
 	privacy:
-		"Automatic prediction is enabled by default. Unless restricted to new replies, opening history, re-enabling, stopping or a failed turn can trigger predictions without a new message. DSH sends model-visible context and prediction instructions to the last model used by the conversation. Extra charges may apply. Context may include system and project rules, environment, messages, reasoning, summaries, tool records and attachments. In the default mode, restarting within 24 hours of the last main request may trigger predictions. Switching away does not cancel valid requests already sent. Cache hits are not guaranteed. DSH may read, convert and upload attachments, include logs and identifiers via request extensions, retry or fail over. Turn off the switch above to stop predictions. Requests already sent may still incur charges.",
+		"Unless restricted to new replies, opening history, re-enabling, stopping or a failed turn can trigger predictions without a new message. DSH sends model-visible context and prediction instructions to the last model used by the conversation. Extra charges may apply. Context may include system and project rules, environment, messages, reasoning, summaries, tool records and attachments. When history predictions are allowed, restarting within 24 hours of the last main request may trigger predictions. Switching away does not cancel valid requests already sent. Cache hits are not guaranteed. DSH may read, convert and upload attachments, include logs and identifiers via request extensions, retry or fail over. Turn off the switch above to stop predictions. Requests already sent may still incur charges.",
 };
 type Result<T> = Promise<{ ok: true; value: T } | { ok: false }>;
 type Page = { view: "summary" | "page" };
@@ -235,6 +261,51 @@ function detailHeading(title: string, value: string) {
 		{ className: "cp-summary" },
 		h("span", null, title),
 		h("span", null, value),
+	);
+}
+function triggerPanel(rows: NonNullable<Overview["triggers"]>, t: T) {
+	return h(
+		"details",
+		{ className: "cp-detail" },
+		detailHeading(
+			t("sources"),
+			t("calls") + " " + (rows.reply.calls + rows.other.calls),
+		),
+		...(["reply", "other"] as const).map((key) => {
+			const row = rows[key];
+			return h(
+				"div",
+				{ className: "cp-meter", key },
+				h("b", null, t(key)),
+				h("span", null, t("tasks"), " ", row.started),
+				...(
+					["calls", "measured", "priced", "valid", "shown", "accepted"] as const
+				).map((k) => h("span", { key: k }, t(k), " ", row[k])),
+				h(
+					"span",
+					null,
+					t("rate"),
+					" ",
+					row.shown ? ((row.accepted * 100) / row.shown).toFixed(1) + "%" : "—",
+				),
+				h(
+					"span",
+					null,
+					t("amount"),
+					" ",
+					row.priced
+						? "CNY " +
+								(row.cnyNano / 1e9).toLocaleString("en-US", {
+									maximumFractionDigits: 9,
+								})
+						: "—",
+				),
+				...(["typed", "left", "canceled", "timedOut"] as const).map((k) =>
+					h("span", { key: k }, t(k), " ", row[k]),
+				),
+			);
+		}),
+		h("small", null, t("sourceNote")),
 	);
 }
 function timingPanel(o: Overview, t: T) {
@@ -472,6 +543,27 @@ export function registerSettings(
 ) {
 	ctx.effect(() => ctx.locale.register(ns, { zh, en }));
 	const t = ctx.locale.bind(ns);
+	let guide: ReturnType<typeof guideController> | undefined;
+	ctx.effect(() => {
+		let running = true;
+		void mounted.then((service) => {
+			if (!running || !service || !ctx.configForms) return;
+			guide = guideController(
+				ctx.configForms.get<Preferences>(configId),
+				t,
+				async () => {
+					const response = await service.manage("inspect");
+					if (!response.ok) throw Error("Owner access required");
+					return response.value.setupRequired === true;
+				},
+			);
+		});
+		return () => {
+			running = false;
+			guide?.dispose();
+			guide = undefined;
+		};
+	});
 	// biome-ignore lint/correctness/noComponentHookFactories: 这是宿主插槽注册入口，只在插件挂载时执行一次。
 	function Settings({ view }: Page) {
 		// 插件页不传入行表单，继续使用原配置命名空间和修订号。
@@ -541,6 +633,7 @@ export function registerSettings(
 		}, [view, current?.revision]);
 		if (view === "summary") return t("title");
 		const state = current?.value;
+		const initial = overview?.setupRequired === true && state?.setupV1 !== true;
 		const disabled =
 			busy ||
 			current?.status !== "ready" ||
@@ -573,10 +666,12 @@ export function registerSettings(
 					"aria-label": t(label),
 					checked:
 						key === "enabled"
-							? state?.enabled !== false
+							? !initial && state?.enabled !== false
 							: state?.replyOnly === true,
 					disabled:
-						disabled || (key === "replyOnly" && state?.enabled === false),
+						disabled ||
+						initial ||
+						(key === "replyOnly" && state?.enabled === false),
 					onChange: (e: ChangeEvent<HTMLInputElement>) =>
 						void save({ op: "set", path: [key], value: e.target.checked }),
 				}),
@@ -610,6 +705,31 @@ export function registerSettings(
 			},
 			h("style", null, settingsStyle),
 			status && status !== "clear" && notice(t(status)),
+			initial && notice(t("pendingGuide")),
+			overview &&
+				state &&
+				h(
+					"div",
+					{ className: "cp-box" },
+					h(
+						"div",
+						{ className: "cp-row" },
+						h(
+							"button",
+							{ type: "button", disabled, onClick: () => guide?.show(initial) },
+							t("guide"),
+						),
+					),
+					h("small", null, t("note")),
+					h(
+						"p",
+						null,
+						sharingKeys
+							.filter((k) => state[k] === true)
+							.map((k) => t(k))
+							.join(" / ") || t("none"),
+					),
+				),
 			current?.status !== "ready" || !state
 				? notice(t("unavailable"))
 				: h(
@@ -699,6 +819,7 @@ export function registerSettings(
 							h("span", null, t("skipped"), " ", overview.feedback.skipped),
 					),
 					timingPanel(overview, t),
+					overview.triggers && triggerPanel(overview.triggers, t),
 					overview.feedback && feedbackPanel(overview.feedback, t),
 					usagePanel(overview, t),
 				),
@@ -763,7 +884,7 @@ export function registerSettings(
 									{
 										type: "button",
 										key: op,
-										disabled,
+										disabled: disabled || initial,
 										"data-action": op,
 										onClick: () => {
 											restoreFocus.current = op;

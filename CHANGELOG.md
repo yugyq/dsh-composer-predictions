@@ -2,6 +2,13 @@
 
 [下载发布包 · Releases](https://github.com/yugyq/dsh-composer-quill-next/releases) · [候选验收 · Milestone](https://github.com/yugyq/dsh-composer-quill-next/milestone/1)
 
+## 未发布 · Unreleased
+
+- 首次使用时先选择预测范围。预选仅新回复，关闭引导会停用自动预测。有使用记录的旧安装沿用原设置。
+- 本地统计按触发来源展示调用、采纳及已知费用。五项分享偏好可全选或逐项调整，默认全关。仅保存本地意向，不上传统计，未来联网需重新同意。
+- First-time setup pauses predictions until you choose a scope. New replies only is preselected. Closing setup disables predictions. Existing installations with usage history keep their settings.
+- Local statistics now show calls, acceptances and known cost estimates by trigger. All five sharing preferences start unchecked, with optional bulk selection. No statistics are uploaded. Future sharing requires fresh consent.
+
 ## [v1.1.0](https://github.com/yugyq/dsh-composer-quill-next/releases/tag/v1.1.0) · 2027-01-01
 
 - 可选「仅新回复后预测」，默认关闭。开启后浏览历史只恢复已有建议。降回 1.0.0 前请关闭自动预测，旧版会忽略该选项。

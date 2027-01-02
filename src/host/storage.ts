@@ -7,7 +7,8 @@ import {
 	emptyTiming,
 } from "../core/demand.ts";
 import { parseSuggestion } from "../core/protocol.ts";
-import { statistics } from "../shared/contract.ts";
+import { emptyTriggers } from "../core/triggers.ts";
+import { statistics, triggers } from "../shared/contract.ts";
 
 // 1.0.0 严格校验主快照和每条建议。扩展指标与去重位在独立的 DSH 存储单元中一起提交。
 type Unit = {
@@ -35,6 +36,12 @@ const queued = z.strictObject({
 	target: z.enum(["next-turn", "next-step"]),
 	index: n.int(),
 	outcome: z.enum(["exact", "expanded", "different"]),
+});
+const sources = z.strictObject({
+	format: z.literal(1),
+	cycle: n,
+	triggers,
+	origins: z.array(z.tuple([key, z.enum(["reply", "other"])])),
 });
 const metrics = z.strictObject({
 	format: z.literal(1),
@@ -96,12 +103,16 @@ const saved = z.strictObject({
 });
 export class LocalState extends Demand {
 	private unit: Unit | undefined;
+	private sourceUnit: Unit | undefined;
+	private sourcesWritable = false;
+	private lastSources: string | undefined;
 	private extra: Unit | undefined;
 	private writable = false;
 	private extraWritable = false;
 	private lastMetrics: string | undefined;
 	private loading = true;
 	private writing = Promise.resolve();
+	previousUse = false;
 	degraded = false;
 	readonly loaded: Promise<void>;
 	constructor(ctx: Context) {
@@ -147,11 +158,15 @@ export class LocalState extends Demand {
 			}
 			this.stats = {
 				...result.stats,
+				triggers: emptyTriggers(),
 				timing: result.stats.timing ?? emptyTiming(),
 				feedback: result.stats.feedback ?? emptyFeedback(),
 				diagnostics: result.stats.diagnostics ?? emptyDiagnostics(),
 			};
 		}
+		// 旧安装没有引导标记。仅凭可识别的旧使用记录放行，不能把一次空存盘当成授权。
+		this.previousUse =
+			this.stats.tasks > 0 || this.records.size > 0 || this.stats.cycle > 0;
 		this.writable = true;
 		this.extra = await kv.open({
 			name: "composer_quill_next_metrics",
@@ -179,6 +194,25 @@ export class LocalState extends Demand {
 			}
 		}
 		this.extraWritable = true;
+		this.sourceUnit = await kv.open({
+			name: "composer_quill_next_triggers",
+			version: 1,
+			tables: [],
+			hasGlobal: true,
+		});
+		const stored = (await this.sourceUnit.loadAll()).global;
+		if (stored != null) {
+			const source = sources.parse(stored);
+			if (data != null && source.cycle === this.stats.cycle) {
+				this.stats.triggers = source.triggers;
+				const origins = new Map(source.origins);
+				for (const rec of this.records.values()) {
+					if (rec.kind === "ready" && rec.cycle === source.cycle)
+						rec.trigger = origins.get(rec.id);
+				}
+			}
+		}
+		this.sourcesWritable = true;
 	}
 	forget(id: string) {
 		if (this.loading) {
@@ -192,11 +226,14 @@ export class LocalState extends Demand {
 		this.writing = this.writing
 			.then(async () => {
 				if (!this.unit || !this.writable) return;
-				const { feedback, timing, ...stats } = this.stats;
+				const { feedback, timing, triggers, ...stats } = this.stats;
+				const origins: z.infer<typeof sources>["origins"] = [];
 				const comparisons: z.infer<typeof metrics>["comparisons"] = [];
 				const records = Array.from(this.records, ([session, rec]) => {
 					if (rec.kind !== "ready") return [session, rec];
-					const { compared, queued, ...base } = rec;
+					const { compared, queued, trigger, ...base } = rec;
+					if (trigger && rec.cycle === stats.cycle)
+						origins.push([rec.id, trigger]);
 					if (compared && rec.cycle === stats.cycle)
 						comparisons.push({
 							id: rec.id,
@@ -213,6 +250,12 @@ export class LocalState extends Demand {
 					timing,
 					comparisons,
 				});
+				const source = structuredClone({
+					format: 1,
+					cycle: stats.cycle,
+					triggers,
+					origins,
+				});
 				await this.unit.setGlobal(
 					structuredClone({ format: 2, records, stats }),
 				);
@@ -221,6 +264,12 @@ export class LocalState extends Demand {
 				if (this.lastMetrics !== encoded) {
 					await this.extra.setGlobal(extra);
 					this.lastMetrics = encoded;
+				}
+				if (!this.sourcesWritable || !this.sourceUnit) return;
+				const encodedSources = JSON.stringify(source);
+				if (this.lastSources !== encodedSources) {
+					await this.sourceUnit.setGlobal(source);
+					this.lastSources = encodedSources;
 				}
 				this.degraded = false;
 			})
@@ -233,7 +282,11 @@ export class LocalState extends Demand {
 		await this.loaded;
 		await this.writing;
 		try {
-			await Promise.all([this.unit?.close(), this.extra?.close()]);
+			await Promise.all([
+				this.unit?.close(),
+				this.extra?.close(),
+				this.sourceUnit?.close(),
+			]);
 		} catch {
 			this.degraded = true;
 		}

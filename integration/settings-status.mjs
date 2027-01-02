@@ -36,7 +36,7 @@ const form = {
 		status: "ready",
 		revision: 1,
 		writable: true,
-		value: { enabled: true },
+		value: { enabled: true, setupV1: true },
 	},
 	getSnapshot() {
 		return form.state;

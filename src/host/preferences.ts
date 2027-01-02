@@ -4,17 +4,28 @@ import { legacyName } from "../shared/preferences.ts";
 
 export const Config = z.object({
 	enabled: z.boolean().default(true).volatile(),
+	setupV1: z.boolean().default(false).volatile(),
+	// 仅保存本地意向，绝不作为将来联网的许可。
+	shareActive: z.boolean().default(false).volatile(),
+	shareEffect: z.boolean().default(false).volatile(),
+	shareTiming: z.boolean().default(false).volatile(),
+	shareCompatibility: z.boolean().default(false).volatile(),
+	shareUsage: z.boolean().default(false).volatile(),
 	replyOnly: z.boolean().default(false).volatile(),
 });
 type Live<T> = Volatile<T> | T;
 export interface Options {
 	enabled?: Live<boolean>;
+	setupV1?: Live<boolean>;
 	replyOnly?: Live<boolean>;
 }
 function read<T>(v: Live<T>): T {
 	return v && typeof v === "object" && "get" in v && typeof v.get === "function"
 		? (v.get() as T)
 		: (v as T);
+}
+export function setupDone(options: Options) {
+	return read(options.setupV1) === true;
 }
 export function preferences(options: Options) {
 	return {

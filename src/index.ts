@@ -1,10 +1,10 @@
 import type { Context } from "@deepseek-ai/cordis";
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import type { Session } from "@deepseek-ai/dsh-session";
-import type { Overview } from "./shared/contract.ts";
-import { type Outcome, totals, measureArrival } from "./core/demand.ts";
+import { measureArrival, type Outcome, totals } from "./core/demand.ts";
 import { Room } from "./core/room.ts";
 import { budgetMs, Round } from "./core/round.ts";
+import { type Trigger, trackCall } from "./core/triggers.ts";
 import { startUsage } from "./core/usage.ts";
 import { PredictionService } from "./host/channel.ts";
 import { type Basis, basis, idle, recent } from "./host/context.ts";
@@ -14,9 +14,11 @@ import {
 	type Options,
 	officialRoute,
 	preferences,
+	setupDone,
 } from "./host/preferences.ts";
 import { modelOf, predict } from "./host/request.ts";
 import { LocalState } from "./host/storage.ts";
+import type { Overview } from "./shared/contract.ts";
 
 export { Config } from "./host/preferences.ts";
 export const inject = ["sessions", "agents", "llm", "typertGateway"];
@@ -46,7 +48,9 @@ export function apply(ctx: Context, config: Options = {}) {
 	const state = new LocalState(ctx);
 	let latest: Overview["latest"];
 	const paused = new WeakMap<Agent, Set<unknown>>();
-	let active = true,
+	let loaded = false;
+	const needsSetup = () => !setupDone(config) && !state.previousUse;
+	let active = false,
 		disposed = false,
 		lastLegacy: LegacyState | undefined;
 	function refresh() {
@@ -58,7 +62,11 @@ export function apply(ctx: Context, config: Options = {}) {
 					: "Predictions paused because Composer Quill status is unknown",
 			);
 		lastLegacy = legacy;
-		const enabled = preferences(config).enabled && legacy === "clear";
+		const enabled =
+			loaded &&
+			!needsSetup() &&
+			preferences(config).enabled &&
+			legacy === "clear";
 		if (active !== enabled) {
 			active = enabled;
 			for (const [id, r] of rooms) {
@@ -83,7 +91,10 @@ export function apply(ctx: Context, config: Options = {}) {
 	ctx.on("loader/volatile-update", () => {
 		refresh();
 	});
-	refresh();
+	void state.loaded.then(() => {
+		loaded = true;
+		if (!disposed) refresh();
+	});
 	function detach(id: string, r: Watch) {
 		if (
 			r.viewers.size ||
@@ -106,7 +117,10 @@ export function apply(ctx: Context, config: Options = {}) {
 			r.pending = undefined;
 			if (!r.round) r.revision++;
 		};
-		r.onEmpty = () => detach(id, r);
+		r.onEmpty = () => {
+			r.round?.onLeave?.();
+			detach(id, r);
+		};
 		r.onAction = (result, kind) => {
 			if (active && state.action(id, result, kind)) void state.save();
 		};
@@ -114,6 +128,7 @@ export function apply(ctx: Context, config: Options = {}) {
 	}
 	new PredictionService(ctx, room, refresh, async (op) => {
 		await state.loaded;
+		if (op !== "inspect" && needsSetup()) throw Error("Complete setup first");
 		if (op === "clear") {
 			for (const r of rooms.values()) r.invalidate();
 			state.clear();
@@ -126,6 +141,7 @@ export function apply(ctx: Context, config: Options = {}) {
 		}
 		return {
 			...state.stats,
+			setupRequired: needsSetup(),
 			latest,
 			degraded: state.degraded,
 			blocked: [...state.records.values()].some((rec) => rec.kind === "config"),
@@ -202,7 +218,17 @@ export function apply(ctx: Context, config: Options = {}) {
 				crypto.randomUUID(),
 				valid,
 				(signal, stillValid) =>
-					run(id, r, a, info, task, signal, stillValid, allowedNow),
+					run(
+						id,
+						r,
+						a,
+						info,
+						task,
+						signal,
+						stillValid,
+						allowedNow,
+						freshReply ? "reply" : "other",
+					),
 				r.publish,
 			);
 			task.onInvalid = () => {
@@ -228,6 +254,7 @@ export function apply(ctx: Context, config: Options = {}) {
 		signal: AbortSignal,
 		valid: () => boolean,
 		allowedNow: () => boolean,
+		trigger: Trigger,
 	) {
 		const start = performance.now();
 		const route = recent(info.anchor) ? modelOf(a, info.anchor) : undefined;
@@ -241,12 +268,18 @@ export function apply(ctx: Context, config: Options = {}) {
 			return;
 		}
 		const cycle = state.stats.cycle;
-		const meter = startUsage(state.stats, route);
+		const bucket = state.stats.triggers[trigger];
+		const call = trackCall(bucket);
+		task.onLeave = call.leave;
+		const meter = startUsage(state.stats, route, bucket);
 		const arrival = measureArrival(state.stats, () => {
 			void state.save();
 		});
 		task.onTyping = (arrived) => {
-			if (cycle === state.stats.cycle) arrival.typing(arrived);
+			if (cycle === state.stats.cycle) {
+				call.typing();
+				arrival.typing(arrived);
+			}
 		};
 		const report = (
 			result: NonNullable<Overview["latest"]>["result"],
@@ -269,6 +302,7 @@ export function apply(ctx: Context, config: Options = {}) {
 			"abort",
 			() => {
 				if (!finished) {
+					call.end("canceled");
 					report("canceled", performance.now() - start);
 					settle();
 					void state.save();
@@ -279,6 +313,7 @@ export function apply(ctx: Context, config: Options = {}) {
 		const finish = (out: Outcome, timeout = false) => {
 			if (finished || signal.aborted || r.round !== task || disposed) return;
 			finished = true;
+			call.end(timeout ? "timeout" : "done");
 			const output = settle();
 			const elapsed = performance.now() - start;
 			report(
@@ -296,6 +331,8 @@ export function apply(ctx: Context, config: Options = {}) {
 				cycle,
 				elapsed,
 				output,
+				Date.now(),
+				trigger,
 			);
 			void state.save();
 			if (out.kind !== "ready") {
@@ -327,6 +364,7 @@ export function apply(ctx: Context, config: Options = {}) {
 					() => {
 						sent = Date.now();
 						official = officialRoute(ctx, route.provider);
+						call.send();
 					},
 				)
 			: undefined;

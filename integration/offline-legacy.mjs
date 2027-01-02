@@ -131,7 +131,7 @@ c.provide("storage", {
 		get: () => ({
 			kv: {
 				open: async ({ name }) =>
-					name === "composer_quill_next_metrics"
+					name !== "composer_quill_next"
 						? {
 								loadAll: async () => ({}),
 								setGlobal: async () => {},
@@ -156,7 +156,7 @@ c.provide("agents", {
 	turnBoundaryOf: () => ({ lastTurn: turns, openTurnStartSeq: null }),
 });
 c.provide("goals", { get: () => undefined });
-const config = { enabled: true };
+const config = { enabled: true, setupV1: true };
 apply(c, config);
 const life = new AbortController();
 const frames = [];

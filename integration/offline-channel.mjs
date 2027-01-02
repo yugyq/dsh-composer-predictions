@@ -60,7 +60,7 @@ h.provide("agents", {
 	get: (id) => (id === session.id ? agent : undefined),
 	turnBoundaryOf: () => ({ lastTurn: 1, openTurnStartSeq: null }),
 });
-const config = host.Config({});
+const config = host.Config({ setupV1: true });
 await h.plugin({
 	inject: host.inject.filter((n) => n !== "llm"),
 	apply(ctx) {

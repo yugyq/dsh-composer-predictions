@@ -1,10 +1,11 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
+import { test } from "node:test";
+import { ledger, quote, record, startUsage } from "../src/core/usage.ts";
 import { basis, recent } from "../src/host/context.ts";
-import { acceptsEffort, modelOf } from "../src/host/request.ts";
 import { officialRoute } from "../src/host/preferences.ts";
+import { acceptsEffort, modelOf } from "../src/host/request.ts";
 import { LocalState } from "../src/host/storage.ts";
-import { quote, ledger, startUsage, record } from "../src/core/usage.ts";
+
 const route = { provider: "deepseek-account", model: "deepseek-flash" };
 const u = {
 	inputTokens: 1000,
@@ -203,7 +204,15 @@ test("T04/T16 隔离旧格式，失败后重试，未知格式只读", async () 
 					get: () => ({
 						kv: {
 							open: async ({ name }) =>
-								name === "composer_quill_next" ? unit : extra,
+								name === "composer_quill_next"
+									? unit
+									: name === "composer_quill_next_metrics"
+										? extra
+										: {
+												loadAll: async () => ({}),
+												setGlobal: async () => {},
+												close: async () => {},
+											},
 						},
 					}),
 				},
