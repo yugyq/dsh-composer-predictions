@@ -81,7 +81,25 @@ export const statistics = counters.extend({
 		.optional(),
 	elapsed: count,
 });
+const integer = z.number().int().nonnegative();
+const bucket = z.strictObject({
+	started: integer,
+	calls: integer,
+	measured: integer,
+	priced: integer,
+	cnyNano: integer,
+	valid: integer,
+	shown: integer,
+	accepted: integer,
+	typed: integer,
+	left: integer,
+	canceled: integer,
+	timedOut: integer,
+});
+export const triggers = z.strictObject({ reply: bucket, other: bucket });
 const overview = statistics.extend({
+	setupRequired: z.boolean().optional(),
+	triggers: triggers.optional(),
 	latest: z
 		.strictObject({
 			model: z.string(),

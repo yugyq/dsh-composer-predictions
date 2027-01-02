@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>续笔 Next · 早期交互原型（已被插件内引导取代）</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf3f1;color:#163831;font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif}main{display:grid;place-items:center;text-align:center;min-height:100vh;padding:24px}dialog{padding:0;border:1px solid #cadbd4;border-radius:22px;color:inherit;width:min(550px,94vw);max-height:94dvh;box-shadow:0 22px 70px #183c3526}dialog::backdrop{background:#1f423c38;backdrop-filter:blur(5px)}header,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 24px;flex-wrap:wrap}header{color:#116857;font-weight:650;font-size:13px}article{padding:0 24px 14px}footer{border-top:1px solid #e6edea;position:sticky;bottom:0;background:white}h1,h2,p{margin:0 0 12px}h2{font-size:23px;letter-spacing:.01em}p,small{color:#47625c}small{display:block;font-size:13px}button,select{font:inherit;border:1px solid #b6cac4;border-radius:10px;padding:9px 14px;background:white;color:#164e45;cursor:pointer}button:hover,label:hover{background:#eff8f5}button:disabled{opacity:.5;cursor:default}button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #5586c9}header button{padding:1px 9px;font-size:20px;border:none}select{width:100%;margin-bottom:14px}aside{border-radius:12px;padding:12px;background:#f2f7f6;margin-bottom:16px}label{border:1px solid #dbe6e2;border-radius:12px;display:flex;gap:10px;align-items:start;padding:9px;margin:6px 0;cursor:pointer}label:has(:checked){border-color:#177664;background:#eff9f5}input{width:18px;height:18px;accent-color:#116857;flex:none}kbd{border:1px solid #b2c8bf;border-radius:5px;padding:2px 6px;background:white}summary{cursor:pointer;color:#116857}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f6f5;padding:10px} @media(max-width:490px){footer button{flex:auto}footer,header{padding:10px 14px}article{padding:0 14px 10px}}
+</style>
+<main><div><h1>续笔 Next</h1><p id="result" aria-live="polite"></p><button id="open">重新体验首次启用</button><small>仅供演示 · 不联网、不保存、不改变插件设置</small></div></main>
+<dialog aria-labelledby="title">
+<header>续笔 Next　/　离线原型<button id="close" aria-label="关闭，不分享">×</button></header>
+<article><h2 id="title">下一句，由你决定</h2>
+<p>空输入框里的灰字是预测。按 <kbd>Tab</kbd> 放进草稿，检查后再发送。直接打字就能忽略。</p>
+<aside><b>什么时候预测？</b>
+<select aria-label="自动预测范围"><option>仅在新回复结束后</option><option>也允许浏览历史时预测</option><option>关闭自动预测</option></select>
+<small>预测会把上下文和可能包含的附件发送给模型供应商，可能额外计费。请先停用旧版续笔。</small></aside>
+<b>愿意分享哪些统计？</b>
+<small>全部可选，不影响预测。设置中可随时撤回。接收服务可能接触 IP 地址。此原型不会发送任何信息。</small>
+<section></section>
+<details><summary>预览示例数据与保留方式</summary><pre></pre><small>不含正文、账号或固定设备编号。每天最多一次。去重值最多保存 48 小时，汇总保留 90 天。已合并计数无法逐份撤回。正式使用前须提供完整隐私政策。</small></details>
+</article>
+<footer><button id="local" autofocus>仅在本机使用</button><button id="share" disabled>确认分享所选项</button></footer>
+</dialog>
+<script>
+const q=s=>document.querySelector(s),dialog=q('dialog');
+const choices=[
+ ['active','活跃计数','单选此项只表示今天使用过，不附带产品版本或使用明细。',true],
+ ['effect','预测效果','按触发来源统计调用、展示和采纳等次数。',{reply:[20,19,17,16,4],other:[3,2,1,1,0]}],
+ ['timing','速度与中断','耗时区间、到达早晚、输入、断开及取消等次数。',[9,6,3,7,2,3,1,0,1]],
+ ['compatibility','兼容性','版本系列、系统和模型大类、协议失败次数。',{plugin:'1.1',host:'0.4',os:'windows',model:'flash',protocol:1}],
+ ['usage','用量区间','输入、输出及缓存命中率的大致范围，不含金额。',{input:'ge1m',output:'lt10k',hit:'ge99'}]
+];
+for(const [key,name,note] of choices){
+ const label=document.createElement('label'),box=document.createElement('input'),text=document.createElement('span'),help=document.createElement('small');
+ box.type='checkbox';box.id=key;text.textContent=name;help.textContent=note;text.append(help);label.append(box,text);q('section').append(label)
+}
+function preview(){
+ const data={v:1,nonce:'73a2bd61a8f94074bc3f8810a878de32'};
+ const selected=choices.filter(([key])=>q('#'+key).checked);
+ for(const [key,,,value] of selected)data[key]=value;
+ q('#share').disabled=!selected.length;
+ q('pre').textContent=selected.length?JSON.stringify(data,null,2):'没有勾选项目，不会联网。';
+ return selected.map(item=>item[1]).join('、')
+}
+function start(){for(const el of document.querySelectorAll('input'))el.checked=false;q('details').open=false;q('select').selectedIndex=0;preview();dialog.showModal();dialog.scrollTop=0}
+function end(share){q('#result').textContent='演示选择 · '+q('select').value+' · '+(share?preview():'仅在本机使用');dialog.close()}
+q('section').onchange=preview;q('#local').onclick=q('#close').onclick=()=>end(false);dialog.oncancel=e=>{e.preventDefault();end(false)};q('#share').onclick=()=>end(true);q('#open').onclick=start;start()
+</script>
+</html>

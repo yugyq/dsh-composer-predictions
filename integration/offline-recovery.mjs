@@ -63,7 +63,8 @@ const a = {
 	inbox: { nextStep: [], nextTurn: [] },
 	model: { current: () => route },
 };
-const stats = totals();
+const { triggers, ...stats } = totals();
+assert.ok(triggers);
 let stored;
 function seed(fields) {
 	stored = { format: 2, records: [[session.id, { key, ...fields }]], stats };
@@ -87,7 +88,7 @@ async function mount(persistence) {
 			get: () => ({
 				kv: {
 					open: async ({ name }) =>
-						name === "composer_quill_next_metrics"
+						name !== "composer_quill_next"
 							? {
 									loadAll: async () => ({}),
 									setGlobal: async () => {},
@@ -166,6 +167,7 @@ try {
 		await w.send({ accepted: "r" });
 	}
 	const report = await first.owner.manage("inspect");
+	assert.equal(report.setupRequired, false);
 	assert.equal(report.shown, 1);
 	assert.equal(report.accepted, 1);
 	await first.owner.manage("clear");

@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { Context } from "@deepseek-ai/cordis";
 import * as gateway from "@deepseek-ai/dsh-api-gateway/client";
+import { emptyTriggers } from "../src/core/triggers.ts";
 
 const require = createRequire(import.meta.url);
 const { JSDOM } = require("jsdom");
@@ -64,6 +65,20 @@ ctx.provide("connection", {
 					ok: true,
 					value: {
 						tasks: 2,
+						triggers: {
+							...emptyTriggers(),
+							reply: {
+								...emptyTriggers().reply,
+								started: 2,
+								calls: 2,
+								measured: 1,
+								priced: 1,
+								cnyNano: 3500000,
+								valid: 2,
+								shown: 2,
+								accepted: 1,
+							},
+						},
 						feedback: { exact: 1, expanded: 0, different: 0, skipped: 0 },
 						timing: { early: 1, late: 1, under2: 2, under5: 0, slow: 0 },
 						latest: {
@@ -159,20 +174,21 @@ const services = {
 	},
 };
 for (const [key, value] of Object.entries(services)) ctx.provide(key, value);
-await ctx.plugin(client);
+
 const writes = [];
 let form = {
 	state: {
 		status: "ready",
 		revision: 7,
 		writable: true,
-		value: { enabled: true, route: "session" },
+		value: { enabled: true, setupV1: true, route: "session" },
 	},
 	async mutate(ops, revision) {
 		writes.push({ ops, revision });
 		return accept;
 	},
 };
+await ctx.plugin(client);
 async function render() {
 	await act(async () => {
 		root.render(h(Settings, { view: "page" }));
@@ -217,7 +233,10 @@ assert.ok(
 );
 assert.equal(select(), null);
 assert.ok(body().includes(copy.zh.unknownCost));
-assert.equal(document.querySelectorAll(".cp-summary").length, 3);
+assert.equal(document.querySelectorAll(".cp-summary").length, 4);
+assert.ok(body().includes(copy.zh.sources));
+assert.ok(body().includes(copy.zh.calls + " 2"));
+assert.ok(body().includes("CNY 0.0035"));
 assert.equal(
 	document.querySelector(".cp-summary").lastChild.textContent,
 	copy.zh.timeout,
@@ -257,7 +276,11 @@ form = {
 	state: {
 		...form.state,
 		revision: 8,
-		value: { enabled: true, route: { provider: "p1", model: "gone" } },
+		value: {
+			enabled: true,
+			setupV1: true,
+			route: { provider: "p1", model: "gone" },
+		},
 	},
 };
 await render();
@@ -281,6 +304,28 @@ const clickLabel = async (label) => {
 			.click();
 	});
 };
+window.HTMLDialogElement.prototype.showModal = function () {
+	this.open = true;
+};
+window.HTMLDialogElement.prototype.close = function () {
+	this.open = false;
+};
+await clickLabel(copy.en.guide);
+const guide = document.querySelector("dialog.qn-guide");
+assert.ok(guide.open);
+assert.equal(guide.querySelector("select").value, "history");
+assert.equal(guide.querySelectorAll("input:checked").length, 0);
+guide.querySelector("summary").click();
+guide.querySelector("input").click();
+await clickLabel(copy.en.saveGuide);
+assert.ok(guide.open);
+assert.equal(
+	guide.querySelector("[role=alert]").textContent,
+	copy.en.guideFailed,
+);
+assert.equal(writes.pop().revision, 8);
+guide.dispatchEvent(new window.Event("cancel", { cancelable: true }));
+assert.equal(document.querySelector("dialog"), null);
 await clickLabel(copy.en.clear);
 assert.equal(document.activeElement.textContent, copy.en.cancel);
 assert.equal(
@@ -302,7 +347,7 @@ await clickLabel(copy.en.reset);
 await clickLabel(copy.en.confirm);
 assert.equal(commands.length, 3);
 form = { ...form, state: { ...form.state, writable: false } };
-assert.equal(listeners.size, 1);
+assert.equal(listeners.size, 2); // 设置页与全局引导各订阅一次
 await act(async () => {
 	for (const notify of listeners) notify();
 });
@@ -402,8 +447,9 @@ for (const recovery of ["clear", "conflict", "unknown", "clear"]) {
 	);
 }
 await act(async () => root.unmount());
-assert.equal(listeners.size, 0);
+assert.equal(listeners.size, 1);
 await ctx.fiber.dispose();
+assert.equal(listeners.size, 0);
 window.close();
 console.log(
 	"PASS settings: zh/en, conflict/unknown/query failure, revision, no model catalog, coverage, failed write, read-only",

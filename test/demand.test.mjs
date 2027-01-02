@@ -6,9 +6,11 @@ import { LlmError } from "@deepseek-ai/dsh-llm";
 import {
 	Demand,
 	failureOf,
-	totals,
 	measureArrival,
+	totals,
 } from "../src/core/demand.ts";
+import { trackCall } from "../src/core/triggers.ts";
+import { startUsage } from "../src/core/usage.ts";
 import { basis, idle } from "../src/host/context.ts";
 import { latestSupported } from "../src/host/request.ts";
 import { LocalState } from "../src/host/storage.ts";
@@ -264,6 +266,11 @@ test("T01 空闲证明不完整时不预测", () => {
 	};
 	assert.equal(idle(ctx, a, paused), false);
 });
+function legacyTotals() {
+	const { triggers, ...base } = totals();
+	assert.ok(triggers);
+	return base;
+}
 function fixtureState(
 	unit,
 	extra = {
@@ -278,7 +285,15 @@ function fixtureState(
 				get: () => ({
 					kv: {
 						open: async ({ name }) =>
-							name === "composer_quill_next" ? unit : extra,
+							name === "composer_quill_next"
+								? unit
+								: name === "composer_quill_next_metrics"
+									? extra
+									: {
+											loadAll: async () => ({}),
+											setGlobal: async () => {},
+											close: async () => {},
+										},
 					},
 				}),
 			},
@@ -322,6 +337,7 @@ test("降级可读取主统计与已对比建议，再升级只恢复同一周�
 	await state.close();
 	assert.equal("feedback" in core.global.stats, false);
 	assert.equal("timing" in core.global.stats, false);
+	assert.equal("triggers" in core.global.stats, false);
 	assert.deepEqual(core.global.records[0][1], {
 		kind: "ready",
 		key: "K",
@@ -375,7 +391,7 @@ test("扩展数据无法识别时保留原件，主缓存仍能写入", async ()
 });
 test("T04/T15 旧拒绝记录转换为空建议，不丢失其他会话或历史统计", async () => {
 	const stats = {
-		...totals(),
+		...legacyTotals(),
 		tasks: 7,
 		feedback: { exact: 2, expanded: 1, different: 0, dismissed: 4 },
 	};
@@ -447,7 +463,7 @@ test("T03/T04 加载期间会话内容变化，过期缓存不能随读取结果
 	gate.resolve({
 		global: {
 			format: 2,
-			stats: totals(),
+			stats: legacyTotals(),
 			records: [
 				["A", { key: "old", kind: "empty" }],
 				["B", { key: "b", kind: "rejected" }],
@@ -620,7 +636,13 @@ test("首个打字事件按任务去重，仅统计最终生成建议的任务�
 	assert.equal(saves, 1);
 });
 test("旧统计不回填诊断，持久化仅累计新任务和已知输出", async () => {
-	const old = { ...totals(), tasks: 13, failed: 4, protocol: 4, output: 6766 };
+	const old = {
+		...legacyTotals(),
+		tasks: 13,
+		failed: 4,
+		protocol: 4,
+		output: 6766,
+	};
 	delete old.diagnostics;
 	delete old.feedback;
 	delete old.timing;
@@ -638,7 +660,7 @@ test("旧统计不回填诊断，持久化仅累计新任务和已知输出", as
 	assert.deepEqual(state.stats.diagnostics, totals().diagnostics);
 	assert.deepEqual(state.stats.feedback, totals().feedback);
 	assert.deepEqual(state.stats.timing, totals().timing);
-	const { startUsage } = await import("../src/core/usage.ts");
+
 	function finish(out, n) {
 		const m = startUsage(state.stats, route);
 		m.update({ inputTokens: 1, outputTokens: 1 });
@@ -759,4 +781,88 @@ test("重置后旧建议与迟到通知不回填", () => {
 	);
 	assert.equal(d.action("A", "new", "accepted"), false);
 	assert.deepEqual(d.stats.feedback, totals().feedback);
+});
+
+test("触发统计区分准备与调用，断开、输入、终止各最多计一次", () => {
+	const s = totals(),
+		row = s.triggers.other;
+	const skipped = trackCall(row);
+	skipped.end("canceled");
+	skipped.send();
+	assert.equal(row.calls, 0);
+	const a = trackCall(row);
+	a.typing();
+	a.leave();
+	assert.equal(row.typed + row.left, 0);
+	a.send();
+	a.send();
+	a.typing();
+	a.typing();
+	a.leave();
+	a.leave();
+	a.end("timeout");
+	a.end("canceled");
+	const b = trackCall(row);
+	b.send();
+	b.end("canceled");
+	b.typing();
+	b.leave();
+	assert.deepEqual(
+		[row.started, row.calls, row.typed, row.left, row.timedOut, row.canceled],
+		[3, 2, 1, 1, 1, 1],
+	);
+	assert.equal(s.triggers.reply.started, 0);
+});
+test("按来源使用同一份已知估价，重置不带回在途用量", () => {
+	const s = totals(),
+		row = s.triggers.reply;
+	const create = () => {
+		const m = startUsage(
+			s,
+			{ provider: "deepseek-account", model: "deepseek-flash" },
+			row,
+		);
+		m.update({
+			inputTokens: 2,
+			outputTokens: 3,
+			cacheReadTokens: 100,
+			cacheWriteTokens: 0,
+		});
+		return m;
+	};
+	const m = create(),
+		at = Date.parse("2027-01-01T00:00:00Z");
+	m.settle(s, at, true);
+	m.settle(s, at, true);
+	create().settle(totals(1), at, true);
+	create().settle(s, at, false);
+	assert.deepEqual(
+		[row.measured, row.priced, row.cnyNano],
+		[2, 1, s.charges[0].nano],
+	);
+});
+test("重启保留建议来源，提交后迟到采纳只计一次，重置后不回填", async () => {
+	const disk = storage(),
+		a = await disk.open();
+	a.finish("A", "K", "r", route, suggestion, 0, 10, 0, 1000, "reply");
+	await a.save();
+	const b = await disk.open();
+	assert.equal(b.degraded, false);
+	b.observeSubmission("A", [
+		{
+			source: { kind: "user" },
+			content: [{ type: "text", text: suggestion.text }],
+		},
+	]);
+	b.forget("A");
+	assert.ok(b.action("A", "r", "accepted"));
+	assert.equal(b.action("A", "r", "accepted"), false);
+	const row = b.stats.triggers.reply;
+	assert.deepEqual([row.valid, row.shown, row.accepted], [1, 1, 1]);
+	await b.save();
+	const c = await disk.open();
+	assert.deepEqual(c.stats.triggers, b.stats.triggers);
+	c.stats = totals(1);
+	await c.save();
+	assert.deepEqual((await disk.open()).stats.triggers, totals().triggers);
 });

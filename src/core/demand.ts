@@ -1,4 +1,5 @@
 import type { ProtocolIssue } from "./protocol.ts";
+import { emptyTriggers, type Trigger } from "./triggers.ts";
 import { ledger } from "./usage.ts";
 
 export type { Usage } from "./usage.ts";
@@ -29,6 +30,7 @@ export type RecordState = { key: string } & (
 			kind: "ready";
 			id: string;
 			text: string;
+			trigger?: Trigger | undefined;
 			shown: boolean;
 			accepted: boolean;
 			compared?: boolean | undefined;
@@ -142,6 +144,7 @@ export function totals(cycle = 0) {
 	return {
 		cycle,
 		...ledger(),
+		triggers: emptyTriggers(),
 		valid: 0,
 		shown: 0,
 		accepted: 0,
@@ -161,6 +164,7 @@ export class Demand {
 		{
 			id: string;
 			cycle: number;
+			trigger?: Trigger | undefined;
 			shown: boolean;
 			outcome: Comparison;
 		}
@@ -186,6 +190,7 @@ export class Demand {
 		elapsed: number,
 		output = 0,
 		now = Date.now(),
+		trigger?: Trigger,
 	) {
 		const stats = cycle === this.stats.cycle ? this.stats : undefined;
 		const target = routeKey(route);
@@ -203,6 +208,7 @@ export class Demand {
 			case "ready":
 				if (stats) {
 					stats.valid++;
+					if (trigger) stats.triggers[trigger].valid++;
 					stats.elapsed += elapsed;
 					stats.timing[
 						elapsed < 2000 ? "under2" : elapsed < 5000 ? "under5" : "slow"
@@ -212,6 +218,7 @@ export class Demand {
 					key,
 					kind: "ready",
 					id,
+					...(trigger ? { trigger } : {}),
 					text: out.text,
 					shown: false,
 					accepted: false,
@@ -271,12 +278,14 @@ export class Demand {
 			return false;
 		if (!rec.shown) {
 			this.stats.shown++;
+			if (rec.trigger) this.stats.triggers[rec.trigger].shown++;
 			rec.shown = true;
 			if (current) current.shown = true;
 			if (outcome) this.stats.feedback.skipped++;
 		} else if (kind === "shown") return false;
 		if (kind === "accepted") {
 			this.stats.accepted++;
+			if (rec.trigger) this.stats.triggers[rec.trigger].accepted++;
 			if (current) current.accepted = true;
 			if (outcome) {
 				this.stats.feedback.skipped--;
@@ -351,6 +360,7 @@ export class Demand {
 				id: rec.id,
 				cycle: rec.cycle,
 				shown: rec.shown,
+				trigger: rec.trigger,
 				outcome,
 			});
 			if (this.pending.size > 64) {
